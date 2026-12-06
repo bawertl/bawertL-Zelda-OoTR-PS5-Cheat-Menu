@@ -96,8 +96,7 @@ V0.2.2 kombiniert das neue Apple-Design mit sieben unabhängig schaltbaren Cheat
 
 - **bawertL** — project and PS5 testing.
 - [Longshot Oberon](https://github.com/rimidalv333/longshot-oberon) — upstream port.
-- [Apple Design Skill](https://github.com/bawertl/Apple-Design-Skill) — interface design principles.
-- [Wayfarer](https://github.com/MelianLuthien/Wayfarer) — cheat implementation reference.
+
 
 ## 📜 License
 
