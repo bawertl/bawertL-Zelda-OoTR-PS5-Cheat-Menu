@@ -11,6 +11,14 @@
   <img src="https://img.shields.io/badge/Status-Experimental_Beta-orange?style=for-the-badge" alt="Experimental beta">
 </p>
 
+
+<p align="center">
+  <a href="https://ko-fi.com/bawertl">
+    <strong>☕ Buy me a Coffee</strong>
+  </a>
+</p>
+
+
 > **Experimental public beta candidate.** The V0.2.1 development menu has been confirmed to open and display correctly on PS5. The standalone installer has passed local patch, backup and restore tests; its complete Windows build and PS5 runtime validation are still pending. Infinite Magic is not yet verified in-game.
 
 ## ⚔️ Features
