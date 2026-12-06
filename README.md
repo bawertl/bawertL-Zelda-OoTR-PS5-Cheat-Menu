@@ -11,7 +11,7 @@
   <img src="https://img.shields.io/badge/Status-Experimental_Beta-orange?style=for-the-badge" alt="Experimental beta">
 </p>
 
-> **Experimental public beta candidate.** Earlier builds were tested on PS5. The standalone installer has passed local patch, backup and restore tests; its complete Windows build and PS5 runtime validation are still pending. Infinite Magic is not yet verified in-game.
+> **Experimental public beta candidate.** The V0.2.1 development menu has been confirmed to open and display correctly on PS5. The standalone installer has passed local patch, backup and restore tests; its complete Windows build and PS5 runtime validation are still pending. Infinite Magic is not yet verified in-game.
 
 ## ⚔️ Features
 
@@ -27,13 +27,13 @@ Jump values scale the upward displacement, not a guaranteed exact jump height. M
 
 ## 📸 In-Game Preview
 
-Real photo of the cheat menu running on a standard PS5 (firmware 13.60).
+Real in-game photo of V0.2.1 running on a standard PS5 (firmware 13.60) with Longshot Oberon.
 
 <p align="center">
-  <img src="cheat-menu-ingame.jpg" alt="Actual PS5 gameplay with the V0.2.0 cheat menu open" width="85%">
+  <img src="cheat-menu-ingame.jpg" alt="Actual PS5 gameplay with the bawertL Zelda OoTR Cheat Menu V0.2.1 open" width="85%">
 </p>
 
-*Development preview: V0.2.0. Flight, infinite ammunition and movement speed shown in this photo were removed in V0.2.1. The current menu contains the five features listed above.*
+*V0.2.1 development build — all five retained cheats are visible. This photo confirms the menu display, not the functionality of every cheat or the standalone installer.*
 
 ## 🎮 DualSense Controls
 
