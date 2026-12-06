@@ -1,113 +1,83 @@
-
 <p align="center">
-  <img src="logo.png" width="100%">
+  <img src="logo.png" alt="bawertL Zelda OoTR Cheat Menu" width="100%">
 </p>
 
 <h1 align="center">bawertL Zelda OoTR Cheat Menu</h1>
-
+<p align="center">Custom native PS5 in-game cheat menu<br>Zelda Ocarina of Time Remake | Longshot Oberon</p>
 <p align="center">
-  Custom Native PS5 In-Game Cheat Menu<br>
-  Zelda Ocarina of Time Remake | Longshot Oberon
+  <img src="https://img.shields.io/badge/Platform-PS5-003791?style=for-the-badge" alt="PS5">
+  <img src="https://img.shields.io/badge/Version-V0.2.1-green?style=for-the-badge" alt="V0.2.1">
+  <img src="https://img.shields.io/badge/License-GPL--3.0-blue?style=for-the-badge" alt="GPL-3.0">
+  <img src="https://img.shields.io/badge/Status-Experimental_Beta-orange?style=for-the-badge" alt="Experimental beta">
 </p>
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Platform-PS5-003791?style=for-the-badge">
-  <img src="https://img.shields.io/badge/Version-V0.2.1-green?style=for-the-badge">
-  <img src="https://img.shields.io/badge/License-GPL--3.0-blue?style=for-the-badge">
-  <img src="https://img.shields.io/badge/Status-Beta-orange?style=for-the-badge">
-</p>
-
----
-
-## 🎮 About
-
-The bawertL Zelda OoTR Cheat Menu is a custom
-in-game cheat menu designed specifically for
-Zelda Ocarina of Time Remake running natively
-on PlayStation 5 through Longshot Oberon.
-
-Open the cheat menu directly in-game using
-your DualSense controller.
+> **Experimental public beta candidate.** Earlier builds were tested on PS5. The standalone installer has passed local patch, backup and restore tests; its complete Windows build and PS5 runtime validation are still pending. Infinite Magic is not yet verified in-game.
 
 ## ⚔️ Features
 
-| Cheat | Options |
-|---|---|
-| Infinite Rupees | ON / OFF |
-| Super Jump | OFF / 1x / 2x / 3x / 4x / 5x |
-| Infinite Health | ON / OFF |
-| Infinite Magic | ON / OFF |
-| No Fall Damage | ON / OFF |
+| Cheat | Options | Test status |
+|---|---|---|
+| Infinite Rupees | ON / OFF | Confirmed in V0.1.0 |
+| Super Jump | OFF / 1x–5x | Confirmed in V0.2.0 |
+| Infinite Health | ON / OFF | Confirmed health refill in V0.2.0 |
+| Infinite Magic | ON / OFF | Effect not yet verified |
+| No Fall Damage | ON / OFF | Confirmed in V0.2.0 |
 
-## 🎮 Controls
+Jump values scale the upward displacement, not a guaranteed exact jump height. Menu text is currently German. Cheats start disabled. Flight, infinite ammunition and movement speed were removed from V0.2.1 due to stability problems.
+
+## 🎮 DualSense Controls
 
 | Button | Action |
 |---|---|
-| L3 + R3 | Open / Close Cheat Menu |
-| D-Pad Up / Down | Select Cheat |
-| D-Pad Left / Right | Change Value |
-| X | Toggle Cheat |
-| Circle | Close Menu |
+| L3 + R3 | Open / close cheat menu |
+| D-pad Up / Down | Select cheat |
+| D-pad Left / Right | Change value |
+| Cross (X) | Toggle |
+| Circle | Close menu |
+| R3 + D-pad Up | Toggle rupees (legacy shortcut) |
+| R3 + D-pad Down | Toggle jump (legacy shortcut) |
+
+The game continues in the background while the cheat menu is open.
 
 ## 🖥️ Compatibility
 
-- PlayStation 5
-- Tested firmware: 13.60
-- Tested console: Standard PS5
-- Longshot Oberon 3.0.0 Bugfix
-- Title ID: PPSA93339
+- Standard PlayStation 5, firmware 13.60 (development test setup).
+- Longshot Oberon 3.0.0 with matching bugfix.
+- Title ID: `PPSA93339`.
+- Game build 1.1.1, build ID `E0F3CCFAF50065AE4EA01EB5AEB13B1A45DA3348`.
+- Standalone Windows installer requires an already successfully built, unmodified Oberon installation with local build cache and Windows tools. No earlier cheat version required.
+
+Other console models, firmware and game/source builds have not been verified.
 
 ## 📦 Installation
 
-Standalone installer currently in development.
+1. Obtain the source package from this repository or [Releases](../../releases). Use your own legitimate game and compatible Oberon build.
+2. Extract the package; run `BGH_Cheats_Install.cmd` and select your clean Oberon folder (default `C:\GAMES\longshot`). Confirm with J.
+3. The installer checks source versions and patch anchors, backs up affected local files and rebuilds the executable. Do not interrupt the build. Press a key at the upstream builder's final prompt if requested.
+4. Wait for `BUILD-PRUEFUNG OK`. If needed, rerun the static verification via `BGH_Cheats_Verify.cmd`. Do not transfer an unverified or failed build.
+5. Back up saves and the working PS5 executable separately. Close the game and transfer only the verified `dist/PPSA93339/eboot.bin` to `/data/homebrew/PPSA93339/` using FTP.
+6. Start the game and open the menu using L3 + R3.
 
-The installer will modify and rebuild your own
-compatible Longshot Oberon installation.
+For rollback, run `BGH_Cheats_Restore.cmd` to restore the locally backed-up inputs and original executable/image, and manually restore your separately saved PS5 executable. Existing experimental BGH installations must be restored using their respective installers or replaced by a clean build before installing this standalone package. See [README.txt](README.txt) for details.
 
-No copyrighted game files or prebuilt game
-executables are distributed.
+**No ROMs, NUP files, prebuilt executables or generated game code are distributed.** The executable is built locally from your own game installation.
 
-## 📋 Development Status
+## 📋 Development history
 
-- V0.1.0: Initial working cheats
-- V0.2.0: Native in-game cheat menu
-- V0.2.1: Reduced feature set for improved stability
+- V0.1.0 — initial working rupee and jump cheats.
+- V0.2.0 — native in-game menu and additional experimental cheats.
+- V0.2.1 — five retained cheats; standalone source installer, version checks and local backup/restore.
 
-Super Jump, health refill and No Fall Damage
-were successfully tested in V0.2.0.
+## 🇩🇪 Deutsch
 
-Infinite Magic and final V0.2.1 validation
-are still pending.
+Speziell für Zelda Ocarina of Time Remake mit Longshot Oberon auf PS5 entwickeltes Ingame-Cheat-Menü. Öffnen und schließen mit **L3 + R3**. Die fünf Funktionen können unabhängig eingestellt werden. V0.2.1 benötigt keine vorherige Cheat-Version, jedoch eine unveränderte, bereits erfolgreich gebaute kompatible Oberon-Installation unter Windows. Der vollständige Build und PS5-Test des eigenständigen Installers stehen noch aus. Installations- und Wiederherstellungshinweise: [README.txt](README.txt).
 
-## 🇩🇪 Deutsche Beschreibung
+## 👑 Developer & credits
 
-Ein speziell für Zelda Ocarina of Time Remake
-entwickeltes natives PS5-Cheat-Menü.
-
-Das Menü lässt sich direkt im laufenden Spiel
-durch gleichzeitiges Drücken von L3 und R3 öffnen.
-
-## 👑 Developer
-
-**bawertL**
-
-## 🤝 Credits
-
-- Longshot Oberon
-  https://github.com/rimidalv333/longshot-oberon
-
-- Wayfarer
-  https://github.com/MelianLuthien/Wayfarer
+- **bawertL** — project and PS5 testing.
+- [Longshot Oberon](https://github.com/rimidalv333/longshot-oberon) — upstream port.
+- [Wayfarer](https://github.com/MelianLuthien/Wayfarer) — cheat implementation reference.
 
 ## 📜 License
 
-GNU General Public License v3.0
-
-Unofficial fan-made project.
-Not affiliated with Nintendo or Sony.
-
----
-
-<p align="center">
-  Developed by <b>bawertL</b>
-</p>
+Project code: GNU General Public License v3.0 ([LICENSE](LICENSE)). Upstream components retain their applicable licenses and notices. Unofficial fan-made project, not affiliated with Nintendo, Sony or the upstream developers.
