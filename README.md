@@ -91,3 +91,21 @@ Speziell für Zelda Ocarina of Time Remake mit Longshot Oberon auf PS5 entwickel
 ## 📜 License
 
 Project code: GNU General Public License v3.0 ([LICENSE](LICENSE)). Upstream components retain their applicable licenses and notices. Unofficial fan-made project, not affiliated with Nintendo, Sony or the upstream developers.
+
+
+
+## 💙 Support Development
+
+If you enjoy using the bawertL Zelda OoTR Cheat Menu
+and would like to support future development,
+you can leave a small voluntary donation.
+
+**All support is optional. This project remains free for everyone.**
+
+<p align="center">
+  <a href="https://ko-fi.com/bawertl">
+    <img src="https://img.shields.io/badge/Buy_me_a_coffee-Ko--fi-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white">
+  </a>
+</p>
+
+Thank you for supporting my work!
