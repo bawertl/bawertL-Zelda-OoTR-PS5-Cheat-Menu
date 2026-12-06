@@ -1,7 +1,7 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
- title bawertL Zelda OoTR Cheat Menu V0.2.1
- echo bawertL Zelda OoTR Cheat Menu V0.2.1 - Public Beta
+ title bawertL Zelda OoTR Cheat Menu V0.2.2
+ echo bawertL Zelda OoTR Cheat Menu V0.2.2 - Public Beta
  echo.
 set "ROOT=C:\GAMES\longshot"
 set /p "ROOT=Longshot Oberon folder [C:\GAMES\longshot]: "

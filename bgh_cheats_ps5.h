@@ -9,6 +9,7 @@
 static int bgh_jump_on, bgh_rupee_on, bgh_combo_seen;
 static int bgh_menu_open, bgh_menu_release, bgh_menu_selected;
 static int bgh_jump_mult=3, bgh_god_on, bgh_magic_on, bgh_fall_on;
+static int bgh_dive_on, bgh_depth_on;
 static uint64_t bgh_live_actor;
 #define BGH_GET(v) __atomic_load_n(&(v),__ATOMIC_RELAXED)
 #define BGH_SET(v,n) __atomic_store_n(&(v),(n),__ATOMIC_RELAXED)
@@ -19,6 +20,7 @@ int bgh_menu_value(int i) {
     switch(i) {
     case 0:return BGH_GET(bgh_rupee_on); case 1:return BGH_GET(bgh_jump_on)?BGH_GET(bgh_jump_mult):0;
     case 2:return BGH_GET(bgh_god_on); case 3:return BGH_GET(bgh_magic_on); case 4:return BGH_GET(bgh_fall_on);
+    case 5:return BGH_GET(bgh_dive_on); case 6:return BGH_GET(bgh_depth_on);
     default:return 0;
     }
 }
@@ -62,15 +64,15 @@ void bgh_menu_tick(unsigned keys, int normal) {
     if (chord) {
         if (BGH_GET(bgh_menu_open)) { BGH_SET(bgh_menu_open,0); BGH_SET(bgh_menu_release,1); }
         else if (bgh_ready_build() && BGH_GET(bgh_play_ns) && hos_now_ns()-BGH_GET(bgh_play_ns)<500000000LL) {
-            BGH_SET(bgh_menu_open,1); hos_log("bawertL Zelda OoTR Cheat Menu V0.2.1");
+            BGH_SET(bgh_menu_open,1); hos_log("bawertL Zelda OoTR Cheat Menu V0.2.2");
         }
         return;
     }
     if (!BGH_GET(bgh_menu_open)) return;
     if (edge&128) { BGH_SET(bgh_menu_open,0); BGH_SET(bgh_menu_release,1); return; }
     int i=BGH_GET(bgh_menu_selected);
-    if (edge&4) i=(i+4)%5;
-    if (edge&8) i=(i+1)%5;
+    if (edge&4) i=(i+6)%7;
+    if (edge&8) i=(i+1)%7;
     BGH_SET(bgh_menu_selected,i);
     if (!(edge&(16|32|64))) return;
     if (i==1) {
@@ -80,7 +82,7 @@ void bgh_menu_tick(unsigned keys, int normal) {
         if (v) BGH_SET(bgh_jump_mult,v);
         BGH_SET(bgh_jump_on,v!=0);
     } else {
-        int *flags[]={&bgh_rupee_on,0,&bgh_god_on,&bgh_magic_on,&bgh_fall_on};
+        int *flags[]={&bgh_rupee_on,0,&bgh_god_on,&bgh_magic_on,&bgh_fall_on,&bgh_dive_on,&bgh_depth_on};
         int *f=flags[i]; if(f) __atomic_store_n(f,!__atomic_load_n(f,__ATOMIC_RELAXED),__ATOMIC_RELAXED);
     }
 }
@@ -206,6 +208,27 @@ static void bgh_magic(Ctx *c,uint64_t gd,uint64_t a) {
     int shown=(int32_t)bgh_rd32(m+0x1bbc), busy=(int32_t)bgh_rd32(m+0x1b90);
     if(shown>=0 && shown<max && busy<=0){c->x[0]=m; fill(c); *c=saved;}
     if(cur<max){c->x[0]=gd;c->x[1]=(uint32_t)max;c->x[2]=pm+0x3bc0;c->x[3]=0xcbca2f4dU;set(c);*c=saved;}
+}
+/* Experimental: only the identified player in a supported, active gameplay session.
+ * These gates do not change positions, collision or persistent inventory. */
+static int bgh_dive_player(uint64_t a) {
+    const int64_t t=BGH_GET(bgh_play_ns), now=hos_now_ns();
+    return a && a==BGH_GET(bgh_live_actor) && bgh_ready_build() && t && now>=t && now-t<500000000LL;
+}
+int bgh_dive_limits(uint64_t a, int needed) {
+    if (!needed || !BGH_GET(bgh_dive_on) || !bgh_dive_player(a)) return 0;
+    static int64_t last; const int64_t now=hos_now_ns();
+    if (now-last>1000000000LL || now<last) { last=now; hos_log("BGH diving: timer or count limit bypass"); }
+    return 1;
+}
+void bgh_dive_depth(Ctx *c, uint64_t a) {
+    if (!BGH_GET(bgh_depth_on) || !bgh_dive_player(a)) return;
+    float original; memcpy(&original,&c->vreg[0][0],4);
+    if (isfinite(original) && original>0.f && original<20.f) {
+        const uint32_t bits=0x41a00000U; /* 20.0: bounded, not unlimited */
+        memset(c->vreg[0],0,sizeof c->vreg[0]); memcpy(&c->vreg[0][0],&bits,4);
+        hos_log("BGH diving: depth %.2f -> 20",(double)original);
+    }
 }
 /* The original player-update hook already exists in the supplied generated PS5 game. */
 static void bgh_zelda_step(Ctx *c,uint64_t a) {
