@@ -25,6 +25,16 @@
 
 Jump values scale the upward displacement, not a guaranteed exact jump height. Menu text is currently German. Cheats start disabled. Flight, infinite ammunition and movement speed were removed from V0.2.1 due to stability problems.
 
+## 📸 In-Game Preview
+
+Real photo of the cheat menu running on a standard PS5 (firmware 13.60).
+
+<p align="center">
+  <img src="cheat-menu-ingame.jpg" alt="Actual PS5 gameplay with the V0.2.0 cheat menu open" width="85%">
+</p>
+
+*Development preview: V0.2.0. Flight, infinite ammunition and movement speed shown in this photo were removed in V0.2.1. The current menu contains the five features listed above.*
+
 ## 🎮 DualSense Controls
 
 | Button | Action |
