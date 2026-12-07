@@ -1,44 +1,64 @@
-bawertL Zelda OoTR Cheat Menu V0.2.2 - Apple Design & Diving Update
-Public Beta - source-only package.
+bawertL Zelda OoTR Cheat Menu V0.2.3 | PS5
+13 functions - incremental release build
 
-Seven independent options, default OFF: Infinite Rupees, Super Jump 1x-5x,
-Infinite Health, Infinite Magic, No Fall Damage, Infinite Diving, Increased Dive Depth (20).
-Diving duration and depth were reported working by the developer on a standard PS5
-(firmware 13.60) with the V0.2.2 development build. The developer subsequently confirmed that the
-final label-only build starts and displays all seven options correctly on PS5.
-The full clean standalone install path has not yet been tested end to end.
-Depth is capped at 20 if the original positive limit was lower; not unlimited depth.
-Enable before diving; disable before the next dive to restore the normal limit.
-No separate oxygen/drowning damage cheat. Infinite Magic is not yet verified in-game.
-Apple-style native menu: animated switches and focus, active count, translucent panel.
-Optional reduced motion: BGH_REDUCED_MOTION=1 in longshot_env.txt.
+REQUIREMENTS
+- Windows, Longshot Oberon 3.0.0 + matching bugfix, existing successful build.
+- Supported existing BGH V0.2.2 or V0.2.3 installation (Test 1, Test 2,
+  complete 14-function version or Heartfix). Missing Heartfix backup manifest
+  is supported when exact reconstructed sources and executable markers match.
+  This is an update, not a clean standalone installer for a previously
+  unmodified Oberon installation. Install the supported V0.2.2 first.
+- OoT game version 1.1.1, supported build ID
+  E0F3CCFAF50065AE4EA01EB5AEB13B1A45DA3348, title PPSA93339.
+- Own game file and the matching local Windows compiler tools/build cache.
 
-INSTALLATION (Windows; compatible Oberon 3.0.0 + matching bugfix, existing successful build)
-Clean build: BGH_Cheats_Install.cmd (no earlier cheat version required).
-Matching V0.2.1: BGH_Design_Install.cmd.
-Exact V0.2.2 development build installed via BGH_Design_Install.cmd: BGH_Release_Install.cmd.
-Other modified builds: restore them using their own installer first, or use a clean build.
-At the folder prompt press Enter to accept C:\GAMES\longshot, THEN J to confirm.
-The original local files are backed up; do not delete backups. If the builder pauses,
-press a key. Wait for BUILD-PRUEFUNG OK (and RELEASE-LABEL VERIFICATION OK for label upgrade).
-If needed run the corresponding Verify CMD. Never transfer a failed/unverified executable.
-Close the game, back up PS5 saves and working eboot.bin separately. Transfer only
- dist/PPSA93339/eboot.bin to /data/homebrew/PPSA93339/eboot.bin.
-If the console refuses to launch after replacement, restart it completely and enable
-its homebrew environment again; do not delete the game folder or saves.
-Open/close with L3+R3. D-pad selects/adjusts, X toggles, Circle closes.
-Rollback: use the Restore CMD corresponding to the installer, then restore the
-separately saved PS5 executable. Release-label restore restores the tested build;
-the earlier V0.2.1 backup remains available. Not a complete build-cache backup.
+INSTALLATION
+1. Close the game. Back up the working console eboot.bin and your save.
+2. Extract this ZIP. Keep src/ together with the three CMD files.
+3. Run INSTALL.cmd, accept C:\GAMES\longshot or enter your actual path, then J.
+4. The script checks sources, saves the previous local executable and modified
+   files, and uses the existing Longshot title builder. It does NOT run the
+   game-code generator. Existing complete V0.2.3 combat code is left unchanged.
+   If the cache preflight reports unexpected stale files, stop and inspect
+   the output; do not delete the cache or run build.cmd to bypass the check.
+5. Only after the FINAL message:
+   BUILD-PRUEFUNG OK: V0.2.3, 13 functions. Release present.
+   transfer C:\GAMES\longshot\dist\PPSA93339\eboot.bin via FTP to
+   /data/homebrew/PPSA93339/eboot.bin. Do not copy other game files.
+6. Restart the PS5, enable the homebrew environment and start the game.
+7. L3+R3 opens the cheat menu. D-pad navigates all four directions.
+   X toggles actions; X opens jump/damage value editing; left/right adjusts;
+   X confirms. Circle closes the menu. Teleportation has its own 31 destinations.
 
-DE: V0.2.2 kombiniert Apple-Design und zwei Tauchfunktionen. Fuer den exakt
-passenden Testbuild BGH_Release_Install.cmd verwenden; fuer V0.2.1 den Design-
-Installer, fuer eine saubere Oberon-Installation den Cheats-Installer.
-Die finale Beschriftung wurde auf der PS5 bestaetigt. Der eigenstaendige
-Installer auf einer sauberen Windows-Installation ist nicht vollstaendig praktisch getestet.
+FEATURES (13)
+Infinite Rupees; Super Jump; Infinite Health; Infinite Magic; No Fall Damage;
+Infinite Diving; Increased Dive Depth (20); Infinite Bombs; Infinite Arrows;
+Maximum Wallet; Teleportation; One Hit Kill; Damage Multiplier (1-10x).
+The experimental maximum-health-capacity action is removed from the active
+menu and runtime. Infinite Health is retained. Historical templates in src/
+are used to verify and migrate earlier versions; do not run them directly.
 
-Compatibility: game 1.1.1, build ID E0F3CCFAF50065AE4EA01EB5AEB13B1A45DA3348,
-Title PPSA93339. Other builds/consoles are not verified.
-Design principles: https://github.com/bawertl/Apple-Design-Skill (MIT).
-Credits: Longshot Oberon upstream; Wayfarer (GPL-3.0) prior cheat reference.
-GPL-3.0, LICENSE.txt. No game binaries, generated game code or ROMs distributed.
+VERIFY.cmd: Repeat the static local verification; no compilation.
+RESTORE.cmd: Restore the previously backed up local files and eboot.bin;
+             restore your separately saved console eboot.bin manually.
+             It preserves older BGH backups and does not roll back save data.
+If a build stops, keep the backup and report the full final error. Running
+INSTALL.cmd again resumes a fully applied source update. If sources differ,
+use RESTORE.cmd before retrying. Do not transfer a failed or partial build.
+
+TEST STATUS
+Developer's PS5 test of the preceding complete V0.2.3 confirmed rupees,
+super jump, bombs, wallet, teleport to marketplace, One Hit Kill and damage
+multiplier x2 (including return to x1). Arrows were not tested (no bow yet);
+the five older functions were not retested during that session. Combat is
+receiver-filtered; not every attacker or damage path is identified. Other
+nonplayer damage may be affected. The final menu, migration and restoration
+were checked with host stubs/captured fixtures and simulated executables.
+On 2026-12-07 the developer reported a successful Windows build and
+installation of the final 13-function installerfix and confirmed the heart
+action was absent from the PS5 menu. This does not confirm each individual
+cheat again or migration from every older version on real hardware.
+No time guarantee.
+
+No game files, generated game code, binaries, ROMs or save files included.
+GPL-3.0: see LICENSE. Upstream: Longshot Oberon.

@@ -1,118 +1,104 @@
-<p align="center">
-  <img src="logo.png" alt="bawertL Zelda OoTR Cheat Menu" width="100%">
-</p>
+<p align="center"><img src="logo.png" alt="bawertL Zelda OoTR Cheat Menu" width="100%"></p>
 
-<h1 align="center">bawertL Zelda OoTR Cheat Menu</h1>
-<p align="center">Custom native PS5 in-game cheat menu<br>Zelda Ocarina of Time Remake | Longshot Oberon</p>
+# bawertL Zelda OoTR Cheat Menu — V0.2.3
+
+Native in-game cheat menu for Longshot Oberon on PlayStation 5. **13 functions** in a two-column overlay, with incremental compilation from an existing supported local installation. German menu labels.
+
 <p align="center">
   <img src="https://img.shields.io/badge/Platform-PS5-003791?style=for-the-badge" alt="PS5">
-  <img src="https://img.shields.io/badge/Version-V0.2.2-green?style=for-the-badge" alt="V0.2.2">
+  <img src="https://img.shields.io/badge/Version-V0.2.3-green?style=for-the-badge" alt="V0.2.3">
   <img src="https://img.shields.io/badge/License-GPL--3.0-blue?style=for-the-badge" alt="GPL-3.0">
-  <img src="https://img.shields.io/badge/Status-Experimental_Beta-orange?style=for-the-badge" alt="Experimental beta">
+  <img src="https://img.shields.io/badge/Status-Public_Beta-orange?style=for-the-badge" alt="Public beta">
 </p>
+<p align="center"><a href="https://ko-fi.com/bawertl"><strong>☕ Buy me a Coffee</strong></a></p>
+<p align="center"><a href="../../releases/tag/v0.2.3"><strong>Download V0.2.3 — Public Beta</strong></a></p>
 
-<p align="center">
-  <a href="https://ko-fi.com/bawertl"><strong>☕ Buy me a Coffee</strong></a>
-</p>
+> **V0.2.3 Public Beta — Combat, Teleportation & FastBuild Update.** The developer confirmed successful installation and the new 13-entry menu on PS5 on December 7, 2026. Individual effects were tested on the preceding V0.2.3 as documented below; infinite arrows remain unverified. An existing supported BGH installation is required.
 
-> **V0.2.2 Public Beta — Apple Design & Diving Update.** The developer reports that the new design and both diving functions work on a standard PS5 (firmware 13.60). The final V0.2.2 build also starts and displays all seven options correctly on PS5, as confirmed by the developer on December 6, 2026. A complete clean standalone installer test is still pending. Infinite Magic remains unverified in-game.
+## Features
 
-## ⚔️ Features
-
-| Cheat | Options | Test status |
-|---|---|---|
-| Infinite Rupees | ON / OFF | Confirmed in V0.1.0 |
-| Super Jump | OFF / 1x–5x | Confirmed in V0.2.0 |
-| Infinite Health | ON / OFF | Confirmed health refill in V0.2.0 |
-| Infinite Magic | ON / OFF | Effect not yet verified |
-| No Fall Damage | ON / OFF | Confirmed in V0.2.0 |
-| Infinite Diving | ON / OFF | Confirmed by developer in V0.2.2 development build |
-| Increased Dive Depth (20) | ON / OFF | Confirmed by developer in V0.2.2 development build |
-
-Jump values scale the upward displacement, not a guaranteed exact jump height. Menu text is currently German. Cheats start disabled. Flight, infinite ammunition and movement speed were removed from V0.2.1 due to stability problems.
-
-The increased depth option raises a positive initial depth limit below 20 to 20; it is not unlimited depth. Enable before a dive. Disable before the next dive to return to the original limit. There is no separate infinite oxygen or drowning-damage option.
-
-## 📸 In-Game Preview
-
-<p align="center">
-  <img src="cheat-menu-ingame.jpg" alt="Real PS5 photo of the final V0.2.2 menu with all seven cheats active" width="85%">
-</p>
-
-*Actual final V0.2.2 build running on a standard PS5. All seven options are active (Super Jump 3x); the photo confirms the final menu display, not the individual effect of every cheat.*
-
-The native overlay follows [bawertL Apple Design Skill](https://github.com/bawertl/Apple-Design-Skill): translucent material, spring animations, immediate controller feedback, animated switches and an active-cheat counter. Optional reduced motion: `BGH_REDUCED_MOTION=1` in `longshot_env.txt`.
-
-## 🎮 DualSense Controls
-
-| Button | Action |
+| Function | Developer's PS5 test of the preceding V0.2.3 |
 |---|---|
-| L3 + R3 | Open / close cheat menu |
-| D-pad Up / Down | Select cheat |
-| D-pad Left / Right | Change value |
-| Cross (X) | Toggle |
-| Circle | Close menu |
-| R3 + D-pad Up | Toggle rupees (legacy shortcut) |
-| R3 + D-pad Down | Toggle jump (legacy shortcut) |
+| Infinite Rupees | Confirmed |
+| Super Jump (1–5×) | Confirmed at 3× |
+| Infinite Health | Existing function; not retested in the last session |
+| Infinite Magic | Not retested in the last session |
+| No Fall Damage | Not retested in the last session |
+| Infinite Diving | Not retested in the last session |
+| Increased Dive Depth (20) | Not retested in the last session |
+| Infinite Bombs | Confirmed |
+| Infinite Arrows | Not yet tested (no bow available) |
+| Maximum Wallet | Confirmed |
+| Teleportation (31 destinations) | Travel to marketplace confirmed; not every destination tested |
+| One Hit Kill | Confirmed on tested enemy |
+| Damage Multiplier (1–10×) | Menu range confirmed; 2× and return to 1× confirmed on tested enemy |
 
-The game continues in the background while the cheat menu is open.
+The combat modifier excludes the player but is receiver-filtered: the actual attacker is not conclusively identified, and other damage to nonplayer actors may be affected. Not every enemy or damage source was tested.
 
-## 🖥️ Compatibility
+The unsupported experimental maximum-health-capacity action was removed from the menu and active runtime; Infinite Health remains available. Historical source templates in `src/` are retained only for verifying and migrating older installs.
 
-- Standard PlayStation 5, firmware 13.60 (development test setup).
-- Longshot Oberon 3.0.0 with matching bugfix.
-- Title ID: `PPSA93339`.
-- Game build 1.1.1, build ID `E0F3CCFAF50065AE4EA01EB5AEB13B1A45DA3348`.
-- Standalone Windows installer requires an already successfully built, unmodified Oberon installation with local build cache and Windows tools. No earlier cheat version required.
+## Controls
 
-Other console models, firmware and game/source builds have not been verified.
+L3 + R3 opens the cheat menu; the D-pad navigates four directions. X toggles/activates a function. Super Jump and Damage Multiplier use X to enter value editing, left/right to adjust, X to confirm. Circle closes the menu. Teleportation uses a separate destination page.
 
-## 📦 Installation
+## Compatibility and installation
 
-1. Obtain the source package from this repository or [Releases](../../releases). Use your own legitimate game and compatible Oberon build.
-2. Extract the package. Run `BGH_Cheats_Install.cmd` for a clean build, `BGH_Design_Install.cmd` for the matching V0.2.1 installation, or `BGH_Release_Install.cmd` for the exact V0.2.2 test build installed via the design installer. Press Enter at the default path `C:\GAMES\longshot`, then J to confirm.
-3. The installer checks source versions and patch anchors, backs up affected local files and rebuilds the executable. Do not interrupt the build. Press a key at the upstream builder's final prompt if requested.
-4. Wait for `BUILD-PRUEFUNG OK`. If needed, rerun the static verification via the corresponding Verify CMD. Do not transfer an unverified or failed build.
-5. Back up saves and the working PS5 executable separately. Close the game and transfer only the verified `dist/PPSA93339/eboot.bin` to `/data/homebrew/PPSA93339/` using FTP.
-6. Start the game and open the menu using L3 + R3. If startup fails after replacement, restart the console fully and reactivate the homebrew environment before retrying.
+- PS5 firmware 13.60 was used for development testing.
+- Longshot Oberon 3.0.0 + matching bugfix, game version 1.1.1, build ID `E0F3CCFAF50065AE4EA01EB5AEB13B1A45DA3348`, title `PPSA93339`.
+- **This release updates a supported BGH V0.2.2 or V0.2.3 installation on a successfully built Windows Oberon project.** A clean, unmodified Oberon installation is not supported directly by this package. For first installation, obtain the [compatible previous V0.2.2 release](../../releases/tag/v0.2.2) and follow its instructions first. The clean-install route has not been independently confirmed. Other builds are unverified.
 
-For rollback use the Restore CMD corresponding to the installer, then manually restore your separately saved PS5 executable. For other modified versions, restore first or use a clean build. See [README.txt](README.txt) for details.
+1. Download `bawertL_Zelda_OoTR_Cheat_Menu_V0.2.3_Public_Beta.zip` from the [V0.2.3 Releases page](../../releases/tag/v0.2.3). Extract it, keep `src/` next to the three CMD files, and back up your working console executable and save.
+2. Run `INSTALL.cmd`. Enter the local Oberon path and confirm with J.
+3. The installer verifies the prior sources, backs up affected local files and uses the existing title-only compiler/cache. It does not regenerate game code. On an existing complete V0.2.3 or Heartfix, the generated combat source is not modified.
+4. Transfer only `dist/PPSA93339/eboot.bin` to `/data/homebrew/PPSA93339/eboot.bin` **after the final `BUILD-PRUEFUNG OK: V0.2.3, 13 functions. Release present.`** Restart the console and reactivate the homebrew environment.
+5. Open the menu and verify the 13 entries. `VERIFY.cmd` checks the local output and `RESTORE.cmd` restores the previous backed-up local files. Back up saves separately; rollback does not revert game saves.
 
-**No ROMs, NUP files, prebuilt executables or generated game code are distributed.** The executable is built locally from your own game installation.
+See [README.txt](README.txt) for detailed installation and error handling. The cache guard prevents unexpected large rebuilds; it cannot guarantee a particular duration. No generated game code, game files, binaries or ROMs are included.
 
-## 📋 Development history
+## Local verification and release status
 
-- V0.1.0 — initial working rupee and jump cheats.
+Seven installation/migration and restore scenarios were exercised with captured source fixtures and simulated executable/image files, including the preceding Heartfix and the complete 14-function build without its original manifest. An additional fixture test reconstructs the Heartfix from the captured original host sources and verifies installation without the Heartfix manifest, resumption, rollback and rejection of changed files or invalid manifests. The same source tests checked refusal of stale executables, forbidden removed-feature markers and changed installed files. The menu drawing and navigation were checked with native host-side stubs, including the 13 distinct labels, both multiplier editors and all 31 travel destinations. The previously successful FastBuild helper is unchanged byte-for-byte.
+
+Run the included host-side menu drawing test with a C++17 compiler on Linux:
+
+```sh
+c++ -std=c++17 -O2 tests/menu_layout.cpp -o /tmp/bgh_menu_layout
+/tmp/bgh_menu_layout
+```
+
+The fixture and host-stub tests are separate from hardware testing. On December 7, 2026, the developer reported a successful Windows build/installation of the final 13-function installerfix package and confirmed that the heart action was gone in the running PS5 menu. The preceding 14-function version supplied the individual effect tests above. This does not independently confirm every cheat, every destination, or migration from older versions on real hardware. Arrows remain unverified.
+
+## Earlier in-game preview
+
+![Actual earlier V0.2.2 menu](cheat-menu-ingame.jpg)
+
+Real photo of the earlier V0.2.2 menu (seven entries), not a screenshot of the current 13-entry version.
+
+## Development history
+
+- V0.1.0 — initial rupee and jump cheats.
 - V0.2.0 — native in-game menu and additional experimental cheats.
-- V0.2.1 — five retained cheats; standalone source installer, version checks and local backup/restore.
+- V0.2.1 — five retained cheats, standalone source installer, version checks and local backup/restore.
+- V0.2.2 — Apple-inspired design and two diving functions.
+- V0.2.3 — 13 functions, two-column navigation, combat modifiers, ammunition, maximum wallet, 31 travel destinations, incremental FastBuild and simplified installer. The experimental maximum-heart action was removed before release.
 
-- V0.2.2 — Apple-inspired native interface, infinite diving and increased dive depth (20).
+## Deutsch
 
-## 🇩🇪 Deutsch
+V0.2.3 enthält 13 Cheat-Funktionen, ein zweispaltiges Menü, 31 Teleportationsziele sowie One Hit Kill und einen Schadensmultiplikator von 1–10×. Die finale Installation und das Menü ohne die experimentelle Herzfunktion wurden vom Entwickler am 7. Dezember 2026 bestätigt. Unendlich Pfeile ist noch nicht praktisch geprüft. Dieses Paket ist ein Update für eine unterstützte BGH V0.2.2 oder V0.2.3, kein direkter Erstinstaller für ein unverändertes Oberon. Siehe [README.txt](README.txt) für die Installation.
 
-V0.2.2 kombiniert das neue Apple-Design mit sieben unabhängig schaltbaren Cheats. Beide Tauchfunktionen wurden vom Entwickler auf seiner PS5 als funktionierend bestätigt. Auch der finale Build mit bereinigten Menütexten und der Versionskennung V0.2.2 startet und zeigt alle sieben Optionen korrekt an; die Spiellogik ist unverändert. Der vollständige Test des Installers auf einer sauberen Windows-Installation steht noch aus. Installations- und Wiederherstellungshinweise: [README.txt](README.txt).
-
-## 👑 Developer & credits
+## Credits and license
 
 - **bawertL** — project and PS5 testing.
 - [Longshot Oberon](https://github.com/rimidalv333/longshot-oberon) — upstream port.
-
-
-## 📜 License
-
-Project code: GNU General Public License v3.0 ([LICENSE](LICENSE)). Upstream components retain their applicable licenses and notices. Unofficial fan-made project, not affiliated with Nintendo, Sony or the upstream developers.
-
+- Original upstream/adapted components retain their license and attribution notices.
+- GNU GPL v3.0 — [LICENSE](LICENSE). Unofficial fan project, not affiliated with Nintendo or Sony.
 
 ## 💙 Support Development
 
-If you enjoy using the bawertL Zelda OoTR Cheat Menu and would like to support future development, you can leave a small voluntary donation.
-
-**All support is optional. This project remains free for everyone.**
+All support is optional. This project remains free for everyone.
 
 <p align="center">
   <a href="https://ko-fi.com/bawertl">
-    <img src="https://img.shields.io/badge/Buy_me_a_coffee-Ko--fi-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white">
+    <img src="https://img.shields.io/badge/Buy_me_a_coffee-Ko--fi-FF5E5B?style=for-the-badge&logo=ko-fi&logoColor=white" alt="Buy me a coffee">
   </a>
 </p>
-
-Thank you for supporting my work!
