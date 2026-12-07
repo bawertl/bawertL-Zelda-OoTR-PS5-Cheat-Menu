@@ -1,11 +1,11 @@
-bawertL Zelda OoTR Cheat Menu V0.2.5 | PS5
-16 functions + Easy Mode - Public Beta
+bawertL Zelda OoTR Cheat Menu V0.2.6 | PS5
+16 functions + Easy Mode + DE/EN - Public Beta
 
 REQUIREMENTS
 - Windows, Longshot Oberon 3.0.0 + matching bugfix, existing successful build.
 - No previous BGH cheat release is required. Install directly on a compatible,
   unmodified and successfully built Longshot Oberon project, or update an
-  exact supported V0.2.1, V0.2.2, V0.2.3 or V0.2.4 installation. Existing release
+  exact supported V0.2.1, V0.2.2, V0.2.3, V0.2.4 or V0.2.5 installation. Existing release
   backups remain supported. Unsupported or incomplete modifications are refused.
 - OoT game version 1.1.1, supported build ID
   E0F3CCFAF50065AE4EA01EB5AEB13B1A45DA3348, title PPSA93339.
@@ -27,13 +27,21 @@ INSTALLATION
    If the cache preflight reports unexpected stale files, stop and inspect
    the output; do not delete the cache or run build.cmd to bypass the check.
 5. Only after the FINAL message:
-   BUILD-PRUEFUNG OK: V0.2.5, 16 functions + Easy Mode. Test present.
+   BUILD-PRUEFUNG OK: V0.2.6, 16 functions + Easy Mode + DE/EN. Test present.
    transfer dist\PPSA93339\eboot.bin from your selected Longshot folder via FTP to
    /data/homebrew/PPSA93339/eboot.bin. Do not copy other game files.
 6. Restart the PS5, enable the homebrew environment and start the game.
 7. L3+R3 opens the cheat menu. D-pad navigates all four directions.
    X toggles actions; X opens jump/damage value editing; left/right adjusts;
    X confirms. Circle closes the menu. Teleportation has its own 31 destinations.
+
+LANGUAGE / SPRACHE
+English is the default. D-pad Up from the first cheat row reaches the header
+selector; Left/Right selects DE or EN, X confirms, Down returns to cheats.
+Menu labels, status text and 31 travel destinations have translations. The preference
+is stored in /data/homebrew/PPSA93339/bgh_language.txt, independent of game
+saves and Longshot options. A failed write is shown while the selector is
+focused; the change remains active for the current session.
 
 FEATURES (16 + Easy Mode)
 Infinite Rupees; Super Jump; Infinite Health; Infinite Magic; No Fall Damage;
@@ -86,7 +94,13 @@ V0.2.5 passed local source installation, rollback, navigation, inventory stub
 and drawing tests. The developer reports successful installation and use
 on PS5. A real first installation on an unmodified Oberon build remains
 unverified. Combat modifiers may also affect other damage to nonplayer actors.
-The original "Test present" success message is retained in the tested installer.
+V0.2.6 passed host-side installer/rollback, bilingual drawing, navigation and
+preference storage tests. The developer confirmed V0.2.6 and both languages
+on PS5. Persistence across a game/console restart is not yet confirmed.
+Known cosmetic observation: the English PS5 photo shows Freischalten on
+Maximum Wallet; supplied source and host drawing test show Unlock.
+The V0.2.5 game-thread runtime is unchanged. The installer keeps its
+original Test present success message.
 No build-time guarantee.
 
 No game files, generated game code, binaries, ROMs or save files included.
