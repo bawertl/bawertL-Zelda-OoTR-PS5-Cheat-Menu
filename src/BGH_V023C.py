@@ -128,7 +128,7 @@ def locate_generated(root):
     if bad:raise RuntimeError('Generated definitions: '+', '.join(bad)+'; scanned '+str(len(paths))+' files; nothing changed. Paths: '+str({n:[p.name for p,_,_ in found[n]] for n in names}))
     return {n:found[n][0] for n in names}
 
-def generated_plan(root,verify=False,locations=None):
+def generated_plan(root,verify=False,locations=None,clean=False):
     locations=locate_generated(root) if locations is None else locations
     def body_at(n):
         p,a,h=locations[n]
@@ -139,10 +139,14 @@ def generated_plan(root,verify=False,locations=None):
         return p,a,raw,raw.decode('utf-8').replace('\r\n','\n')
     p,a,raw,body=body_at('f_804bd8c0')
     _,_,_,fall_body=body_at('f_804a58d0')
-    if not re.match(r'^\s*void[ \t]+f_804bd8c0[^\n]*\n#if defined\(__PROSPERO__\)\n    bgh_heal\(c\);[^\n]*\n#endif\n',body) or body.count('hos_oot_damage(')!=2:
-        raise RuntimeError('Existing guarded health hooks missing in '+p.name)
-    if not re.match(r'^\s*void[ \t]+f_804a58d0[^\n]*\n#if defined\(__PROSPERO__\)\n    if \(bgh_skip_fall\(c\)\) return;[^\n]*\n#endif\n',fall_body):
-        raise RuntimeError('Existing guarded fall hook missing')
+    if clean:
+        if verify or 'bgh_heal(' in body or 'bgh_skip_fall(' in fall_body or body.count('hos_oot_damage(')!=2:
+            raise RuntimeError('Expected original health/fall code')
+    else:
+        if not re.match(r'^\s*void[ \t]+f_804bd8c0[^\n]*\n#if defined\(__PROSPERO__\)\n    bgh_heal\(c\);[^\n]*\n#endif\n',body) or body.count('hos_oot_damage(')!=2:
+            raise RuntimeError('Existing guarded health hooks missing in '+p.name)
+        if not re.match(r'^\s*void[ \t]+f_804a58d0[^\n]*\n#if defined\(__PROSPERO__\)\n    if \(bgh_skip_fall\(c\)\) return;[^\n]*\n#endif\n',fall_body):
+            raise RuntimeError('Existing guarded fall hook missing')
     off=hooks.bgh23_combat_site(body,verify)
     # The source offset must be mapped from normalized LF to original bytes;
     # unlike a single global newline assumption this also handles mixed files.

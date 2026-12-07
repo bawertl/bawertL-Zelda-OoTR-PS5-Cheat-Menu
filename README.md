@@ -14,7 +14,7 @@ Native PS5 in-game cheat menu for Zelda Ocarina of Time Remake running on Longsh
 </p>
 
 <p align="center">
-  <a href="../../releases/tag/v0.2.3"><strong>⬇ Download V0.2.3</strong></a>
+  <a href="../../releases/latest"><strong>⬇ Download Latest Release</strong></a>
 </p>
 
 <p align="center">
@@ -41,19 +41,16 @@ V0.2.3 includes 13 integrated cheat functions:
 | Damage Multiplier | 1–10× |
 | Teleportation | 31 destinations |
 
-## ✨ What’s New in V0.2.3
+## ✨ What's New in V0.2.3
 
-- 13 total cheat functions
-- modern two-column in-game menu
-- four-direction DualSense navigation
-- One Hit Kill
-- adjustable Damage Multiplier
-- dedicated Teleportation menu
-- improved bomb and arrow refill logic
-- Maximum Wallet action
-- cleaner release package
+- 13 cheat functions in a modern two-column menu
+- Four-direction DualSense navigation
+- One Hit Kill and adjustable Damage Multiplier
+- Dedicated teleportation menu with 31 destinations
+- Improved ammunition refill logic and Maximum Wallet
 - FastBuild incremental compilation
-- simplified install / verify / restore workflow
+- One installer for a first installation or supported update
+- Automatic backup, verification and restoration
 
 ## 🎮 Controls
 
@@ -61,11 +58,10 @@ V0.2.3 includes 13 integrated cheat functions:
 |---|---|
 | L3 + R3 | Open / close cheat menu |
 | D-pad | Navigate in all four directions |
-| X | Toggle / activate |
-| Left / Right | Change values |
+| X | Toggle / activate / enter value editing |
+| Left / Right | Change value while editing |
+| X | Confirm value |
 | Circle | Close menu |
-
-Super Jump and Damage Multiplier allow value selection directly in the menu.
 
 ## 📸 In-Game Preview
 
@@ -75,44 +71,37 @@ Actual in-game photo of the V0.2.3 two-column cheat menu running on PS5.
 
 The visual style is based on my own [Apple Design Skill](https://github.com/bawertl/Apple-Design-Skill).
 
-## ⚡ FastBuild
+## ⚡ Standalone Installer & FastBuild
 
-V0.2.3 uses an improved incremental build workflow:
+**No previous BGH cheat release is required.** The standalone installer revision supports a direct first installation on a compatible, successfully built, unmodified Longshot Oberon project, or an update from exact supported BGH V0.2.1, V0.2.2 or V0.2.3 sources. It installs the final cheat sources in one transaction and uses the existing local build cache. It does not run older installers or intermediate compilations. The runtime and menu remain unchanged from the tested V0.2.3.
 
-- automatic backup
-- automatic verification
-- incremental compile path
-- restore support
-- cleaner public release structure
-
-This makes repeated updates much faster than before.
+The original Longshot Oberon build, compatible Windows tools and your own game files are still required. A first installation can take longer than an update. The cache guard refuses unexpected stale source files rather than silently starting an unrelated large rebuild.
 
 ## 🖥️ Compatibility
 
-- PlayStation 5
-- tested on firmware 13.60
+- PlayStation 5; development firmware 13.60
 - Longshot Oberon 3.0.0 + matching bugfix
-- title ID: `PPSA93339`
-- game version 1.1.1
-- Windows-based install workflow
+- Game version 1.1.1, supported build ID `E0F3CCFAF50065AE4EA01EB5AEB13B1A45DA3348`
+- Title ID: `PPSA93339`
+- Windows installation with a successful local Oberon build
 
 ## 📦 Installation
 
-1. Download the latest release ZIP from the Releases page.
-2. Extract the ZIP.
-3. Run `INSTALL.cmd`.
-4. Select your Longshot Oberon folder.
-5. Wait for `BUILD-PRUEFUNG OK`.
-6. Transfer the verified `eboot.bin` to your PS5.
-7. Restart the console and launch the game.
+1. Download the latest standalone release ZIP and extract it. Keep `src/` next to the CMD files.
+2. Back up your working console executable and save data.
+3. Double-click `INSTALL.cmd`. The installer displays `Existing Oberon folder [C:\GAMES\longshot] - press ENTER:`.
+   - If your Longshot folder is `C:\GAMES\longshot`, press Enter.
+   - Otherwise, type or paste the full path to your own Longshot folder (for example `D:\Games\longshot`) and press Enter. You can copy it from the Windows Explorer address bar. The displayed default is not an automatically detected path.
+4. Press J (yes) at `Proceed? [J/N]`. The installer detects a supported first installation or update.
+5. Wait for the final message `BUILD-PRUEFUNG OK: V0.2.3, 13 functions. Release present.` Do not transfer a failed or partial build.
+6. Close the game and transfer only `dist/PPSA93339/eboot.bin` from your selected Longshot folder to `/data/homebrew/PPSA93339/eboot.bin` via FTP.
+7. Restart the PS5, enable the homebrew environment and launch the game. Press L3 + R3 to open the cheat menu.
 
-Included tools:
+Included tools: `INSTALL.cmd` (install/update), `VERIFY.cmd` (verify local build) and `RESTORE.cmd` (restore previous local files). See [README.txt](README.txt) for detailed installation notes.
 
-- `INSTALL.cmd` — install / update
-- `VERIFY.cmd` — verify build
-- `RESTORE.cmd` — restore previous local version
+The V0.2.3 runtime was built and launched successfully on PS5. The standalone installer revision passed local source, backup and restore fixture tests; a real Windows first installation on unmodified Oberon still requires validation. Infinite Arrows has not yet been individually verified in-game. Combat modifiers may also affect other damage to nonplayer actors.
 
-See `README.txt` for more detailed installation notes.
+No original game files, ROMs, generated game code or prebuilt game executables are included.
 
 ## 📋 Development History
 
@@ -121,6 +110,7 @@ See `README.txt` for more detailed installation notes.
 - **V0.2.1** — first public beta
 - **V0.2.2** — Apple-style design and diving update
 - **V0.2.3** — combat, teleportation and FastBuild update with 13 functions
+- **V0.2.3 Standalone** — installer revision for first-time installation and supported updates
 
 ## 👑 Developer & Credits
 
@@ -129,9 +119,7 @@ See `README.txt` for more detailed installation notes.
 
 ## 📜 License
 
-GNU General Public License v3.0.
-
-Unofficial fan-made project. Not affiliated with Nintendo or Sony.
+GNU General Public License v3.0 ([LICENSE](LICENSE)). Upstream components retain their applicable licenses and notices. Unofficial fan-made project. Not affiliated with Nintendo or Sony.
 
 ## 💙 Support Development
 

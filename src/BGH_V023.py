@@ -18,9 +18,9 @@ def extract(s,a,b):
     start=s.index(a);end=s.index(b,start)
     return s[start:end]
 
-def runtime(root):
+def runtime(root, raw=None):
     # Only use the upstream methods that exist in the exact supported host file.
-    raw=(root/base.MAIN).read_bytes()
+    if raw is None:raw=(root/base.MAIN).read_bytes()
     if raw.count(base.MAIN_REPL)!=1:raise RuntimeError('Existing BGH host hook missing')
     original=raw.replace(base.MAIN_REPL,base.MAIN_ANCHOR,1)
     if hashlib.sha256(original).hexdigest()!=base.CLEAN[base.MAIN]:raise RuntimeError('Host differs from supported Oberon; nothing changed')
@@ -61,14 +61,24 @@ def runtime(root):
     text=text.replace('OotDestination','Bgh23Destination').replace('OOT_','BGH23_OOT_')
     return ('/* SPDX-License-Identifier: GPL-3.0-only\n * Selected native game-event helpers adapted from the local Longshot Oberon host/hos_main.c.\n * Upstream provenance and license apply. No generated game code is included. */\n'+text+'\n'+(HERE/'bgh_v023_actions.h').read_text(encoding='utf-8')).encode('utf-8')
 
-def source_plan(root, baseline=None):
+def source_plan(root, baseline=None, clean_edits=None, pending_dive=False):
     # Optional shipped baseline for deterministic reconstruction, never installed here.
     def source_bytes(rel):
         return (root/rel).read_bytes() if baseline is None else baseline[rel]
     supported={base.HEADER:{'33f66873b0ee18512aa15dea3e9062bc4347a703bc00c5f7331af80c3ecfbc20'},base.INC:{'6287b5e75ec66c4c9a4bdb0be3a150755e5cbfc36a3a826403b4ab68510caf3b','0d638517deda734a102b73f2cbb82ad13356cbc700d0f1f23f0ba749659becc7'}}
     for rel,hashes in supported.items():
         if hashlib.sha256(source_bytes(rel)).hexdigest() not in hashes:raise RuntimeError('Expected exact final V0.2.2 source: '+rel)
-    base.dive.verify_sources(root)
+    if clean_edits is None:
+        if pending_dive:
+            base.dive.plan(root)  # validate all pending original dive anchors
+        else:
+            base.dive.verify_sources(root)
+    else:
+        # Only the standalone planner uses this path, after exact clean-source
+        # validation and planning all generated hooks. Final verification
+        # still checks the installed diving hooks.
+        if base.sha(root/base.MAIN)!=base.CLEAN[base.MAIN] or clean_edits[base.MAIN] != base.patch_base_bytes((root/base.MAIN).read_bytes(),base.MAIN_ANCHOR,base.MAIN_REPL,base.MAIN):
+            raise RuntimeError("Invalid clean host plan")
     h=source_bytes(base.HEADER).decode('utf-8').replace('\r\n','\n')
     h=one(h,'static int bgh_dive_on, bgh_depth_on;','static int bgh_dive_on, bgh_depth_on;\nstatic int bgh23_bombs,bgh23_arrows,bgh23_wallet,bgh23_tp_page,bgh23_tp_choice,bgh23_tp_request,bgh23_status;')
     h=one(h,'    default:return 0;','    case 7:return BGH_GET(bgh23_bombs); case 8:return BGH_GET(bgh23_arrows);\n    case 9:return BGH_GET(bgh23_wallet)!=0; default:return 0;')
@@ -103,7 +113,7 @@ void bgh_menu_tick(unsigned keys, int normal);''')
         bgh23_invalidate();''')
     h=one(h,'        if(!bgh_menu_visible()) {','''        if(!bgh_menu_visible()) {
             if(bgh23_step(c,actor,now)) {bgh_prev_actor=0; __atomic_store_n(&bgh_update_lock,0,__ATOMIC_RELEASE);return;}''')
-    return {base.HEADER:h.encode('utf-8'),base.INC:(HERE/'bgh_v023_menu.inc').read_bytes(),NEW:runtime(root)}
+    return {base.HEADER:h.encode('utf-8'),base.INC:(HERE/'bgh_v023_menu.inc').read_bytes(),NEW:runtime(root, None if clean_edits is None else clean_edits[base.MAIN])}
 
 def apply(root):
     back=root/BACK;stage=root/(BACK+'.creating')

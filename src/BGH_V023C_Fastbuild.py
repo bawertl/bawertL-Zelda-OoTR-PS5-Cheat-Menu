@@ -188,14 +188,16 @@ def inspect_jobs(jobs,key_of,target):
 def relative_source(src, root):
     return os.path.relpath(src, root).replace(os.sep, '/')
 
-def guarded_planner(original,key_of,root,target):
+def guarded_planner(original,key_of,root,target,extra=()):
     def checked(*args,**kwargs):
         jobs=original(*args,**kwargs)
         if sum(samepath(j[0],target) for j in jobs)!=1:
             raise RuntimeError('Combat source not uniquely present in build plan')
         stale,bad=inspect_jobs(jobs,key_of,target)
         recovery=[s for s in bad if relative_source(s,root) in RECOVERY_HOT]
-        unexpected=[s for s in stale if not samepath(s,target)
+        for path in extra:
+            if sum(samepath(j[0],path) for j in jobs)!=1:raise RuntimeError('First-install hook source not uniquely present in build plan')
+        unexpected=[s for s in stale if not samepath(s,target) and not any(samepath(s,p) for p in extra)
                     and relative_source(s,root) not in KNOWN_NORMAL
                     and relative_source(s,root) not in RECOVERY_HOT]
         ordinary=[s for s in stale if relative_source(s,root) in KNOWN_NORMAL]
@@ -206,21 +208,31 @@ def guarded_planner(original,key_of,root,target):
         if unexpected:
             for s in unexpected:print('  UNEXPECTED: '+relative_source(s,root),flush=True)
             raise RuntimeError('Unexpected stale sources outside the verified recovery plan; no compiler started.')
+        if extra:
+            print('BGH FIRST INSTALL: %d additional patched game source(s) need compilation.' % sum(any(samepath(s,p) for p in extra) for s in stale),flush=True)
         print('BGH FAST BUILD OK: original cache keys preserved; starting incremental title build.',flush=True)
         return jobs
     return checked
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument('--root',required=True,type=pathlib.Path);p.add_argument('--generated',required=True);a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument('--root',required=True,type=pathlib.Path);p.add_argument('--generated',required=True);p.add_argument('--extra-generated',action='append',default=[]);a=p.parse_args()
     root=a.root.resolve();target=(root/a.generated).resolve()
     if os.name!='nt':raise RuntimeError('Windows title builder only')
     if not target.is_file() or not samepath(target.parent,root/'work/lift/sa/gen'):
         raise RuntimeError('Invalid generated combat source')
+    import re
+    if len(a.extra_generated)>2 or len(set(a.extra_generated))!=len(a.extra_generated):raise RuntimeError('Invalid additional generated sources')
+    extra=[]
+    for rel in a.extra_generated:
+        if not re.fullmatch(r'work/lift/sa/gen/code_(?:[0-9]+|hot(?:_[0-9]+)?)\.c',rel):raise RuntimeError('Invalid first-install generated path')
+        pth=(root/rel).resolve()
+        if not pth.is_file() or not samepath(pth.parent,target.parent) or samepath(pth,target):raise RuntimeError('Invalid first-install generated source')
+        extra.append(pth)
     path=root/'ps5/build.py';check_contract(path);configure(root)
     # Load the local builder with its own __file__ and import paths. No edits to build.py.
     ns=runpy.run_path(str(path),run_name='bgh_local_title_builder')
     scope=ns['main'].__globals__
-    scope['jobs_for']=guarded_planner(scope['jobs_for'],scope['key_of'],root,target)
+    scope['jobs_for']=guarded_planner(scope['jobs_for'],scope['key_of'],root,target,extra)
     sys.argv=[str(path),'--jobs','3']
     return scope['main']() or 0
 

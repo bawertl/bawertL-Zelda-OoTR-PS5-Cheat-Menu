@@ -9,7 +9,7 @@ if not exist "%PY%" (
   pause
   exit /b 1
 )
-echo V0.2.3 - 13 functions. Incremental release build.
+echo V0.2.3 - 13 functions. Standalone install or update.
 choice /C JN /N /M "Proceed? [J/N] "
 if errorlevel 2 exit /b 0
 "%PY%" -I "%~dp0src\BGH_Release.py" install --root "%ROOT%"

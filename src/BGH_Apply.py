@@ -128,21 +128,23 @@ def patch_base_bytes(b, anchor, repl, label):
         raise RuntimeError(label+': missing or ambiguous patch site; no changes made.')
     return b.replace(anchor,repl,1)
 
-def clean_plan(root):
+def clean_plan(root, preserve_lifter=False):
     for rel,want in CLEAN.items():
         if not (root/rel).is_file() or sha(root/rel)!=want:
             raise RuntimeError(rel+': unsupported source version. Use a clean Oberon 3.0.0 + matching bugfix build.')
     for rel in (HEADER,INC):
         if (root/rel).exists(): raise RuntimeError(rel+': existing cheat source; use its own restore first or a clean installation.')
-    # Compose the earlier patches in memory: only the final five-cheat source is installed.
+    # Compose the base patches in memory; the standalone release adds its final sources before writing.
     raw=patch_base_bytes((root/HID).read_bytes(),HID_ANCHOR,HID_REPL,HID)
     crlf=b'\r\n' in raw
     hid_text=hid(raw.decode('utf-8').replace('\r\n','\n'))
     edits={MAIN:patch_base_bytes((root/MAIN).read_bytes(),MAIN_ANCHOR,MAIN_REPL,MAIN),
            HID:(hid_text.replace('\n','\r\n') if crlf else hid_text).encode('utf-8'),
            MENU:edit_text(root/MENU,menu), DAMAGE:edit_text(root/DAMAGE,damage),
-           PATCH:edit_text(root/PATCH,lambda s:dive.lifter_text(lifter(s))),HEADER:(HERE/'bgh_cheats_ps5.h').read_bytes(),
+           HEADER:(HERE/'bgh_cheats_ps5.h').read_bytes(),
            INC:(HERE/'bgh_menu.inc').read_bytes()}
+    if not preserve_lifter:
+        edits[PATCH]=edit_text(root/PATCH,lambda s:dive.lifter_text(lifter(s)))
     gen=gen_plan(root)
     for p,changes in dive.plan(root).items():gen.setdefault(p,[]).extend(changes)
     return edits,gen
