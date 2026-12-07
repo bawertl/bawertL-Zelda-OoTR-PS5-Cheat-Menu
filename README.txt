@@ -1,11 +1,11 @@
-bawertL Zelda OoTR Cheat Menu V0.2.3 | PS5
-13 functions - standalone installer revision
+bawertL Zelda OoTR Cheat Menu V0.2.5 | PS5
+16 functions + Easy Mode - Public Beta
 
 REQUIREMENTS
 - Windows, Longshot Oberon 3.0.0 + matching bugfix, existing successful build.
 - No previous BGH cheat release is required. Install directly on a compatible,
   unmodified and successfully built Longshot Oberon project, or update an
-  exact supported V0.2.1, V0.2.2 or V0.2.3 installation. Existing release
+  exact supported V0.2.1, V0.2.2, V0.2.3 or V0.2.4 installation. Existing release
   backups remain supported. Unsupported or incomplete modifications are refused.
 - OoT game version 1.1.1, supported build ID
   E0F3CCFAF50065AE4EA01EB5AEB13B1A45DA3348, title PPSA93339.
@@ -27,7 +27,7 @@ INSTALLATION
    If the cache preflight reports unexpected stale files, stop and inspect
    the output; do not delete the cache or run build.cmd to bypass the check.
 5. Only after the FINAL message:
-   BUILD-PRUEFUNG OK: V0.2.3, 13 functions. Release present.
+   BUILD-PRUEFUNG OK: V0.2.5, 16 functions + Easy Mode. Test present.
    transfer dist\PPSA93339\eboot.bin from your selected Longshot folder via FTP to
    /data/homebrew/PPSA93339/eboot.bin. Do not copy other game files.
 6. Restart the PS5, enable the homebrew environment and start the game.
@@ -35,13 +35,27 @@ INSTALLATION
    X toggles actions; X opens jump/damage value editing; left/right adjusts;
    X confirms. Circle closes the menu. Teleportation has its own 31 destinations.
 
-FEATURES (13)
+FEATURES (16 + Easy Mode)
 Infinite Rupees; Super Jump; Infinite Health; Infinite Magic; No Fall Damage;
 Infinite Diving; Increased Dive Depth (20); Infinite Bombs; Infinite Arrows;
-Maximum Wallet; Teleportation; One Hit Kill; Damage Multiplier (1-10x).
+Maximum Wallet; Teleportation; One Hit Kill; Damage Multiplier (1-10x);
+Switch Age (Alter wechseln); Infinite Slingshot Ammo (Deku Seeds);
+100 Gold Skulltula Tokens.
 The experimental maximum-health-capacity action is removed from the active
 menu and runtime. Infinite Health is retained. Historical templates in src/
 are used to verify and migrate earlier versions; do not run them directly.
+
+AGE SWITCH
+Back up your game save separately before testing. In normal gameplay, open
+the menu, select Alter wechseln in the bottom action bar and press X. The menu
+closes; the game attempts to reload the current map in the other age, or
+Market if there is no corresponding destination. The action changes the live
+Sequence_IsChildhood flag and requests the native map transition. If the
+request is refused, it attempts to restore the previous flag. A successful
+request is not confirmation of arrival, inventory or save persistence.
+Do not use during story events, loading or dungeon progression. Test in
+Hyrule Field after the normal age-change story unlock. Do not overwrite your
+working save until both ages and normal gameplay have been verified.
 
 VERIFY.cmd: Repeat the static local verification; no compilation.
 RESTORE.cmd: Restore the previously backed up local files and eboot.bin;
@@ -51,14 +65,29 @@ If a build stops, keep the backup and report the full final error. Running
 INSTALL.cmd again resumes a fully applied source update. If sources differ,
 use RESTORE.cmd before retrying. Do not transfer a failed or partial build.
 
+EASY MODE / INVENTORY
+The three separate bottom buttons are Easy Mode, Alter wechseln and Teleportation.
+Easy Mode enables Infinite Rupees, Infinite Magic, No Fall Damage, Infinite
+Diving, Increased Dive Depth, Infinite Bombs, Infinite Arrows and Infinite
+Slingshot Ammo; it queues Maximum Wallet and a fill to 100 Gold Skulltula
+Tokens. Close the menu to execute the inventory actions in gameplay.
+Press X again while Easy Mode is on to disable the eight switches; permanent
+inventory changes already applied are not undone. Other cheats are unaffected.
+The ON indicator refers to the switches, not confirmation of wallet or tokens.
+Individual actions remain available. Slingshot refill uses Item_DekuSeed for
+child Link; it does not unlock the slingshot. The token action requests the
+missing amount up to 100; it does not set individual collection or quest flags.
+If the count is not confirmed, inspect your inventory before retrying.
+Back up your save before trying these actions.
+
 TEST STATUS
-The V0.2.3 runtime was successfully built and launched on PS5 firmware 13.60.
-The standalone installer revision passed source/backup/restore fixture tests
-and retains the same final cheat runtime and menu. The real Windows first
-installation on an unmodified Oberon project still requires validation.
-First installation can take longer than a later update. No time guarantee.
-Infinite Arrows has not yet been individually tested in-game. Combat modifiers
-may also affect other damage to nonplayer actors.
+V0.2.4 was installed and the developer reported successful age switching on PS5.
+V0.2.5 passed local source installation, rollback, navigation, inventory stub
+and drawing tests. The developer reports successful installation and use
+on PS5. A real first installation on an unmodified Oberon build remains
+unverified. Combat modifiers may also affect other damage to nonplayer actors.
+The original "Test present" success message is retained in the tested installer.
+No build-time guarantee.
 
 No game files, generated game code, binaries, ROMs or save files included.
 GPL-3.0: see LICENSE. Upstream: Longshot Oberon.
