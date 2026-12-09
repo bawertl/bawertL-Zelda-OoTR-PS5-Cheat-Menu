@@ -9,10 +9,10 @@ if not exist "%PY%" (
   pause
   exit /b 1
 )
-echo V0.2.6 - 16 functions + Easy Mode + DE/EN. Test; standalone or update.
+echo V0.3.0 - Freedom ^& Adventure Update. Public Beta.
 choice /C JN /N /M "Proceed? [J/N] "
 if errorlevel 2 exit /b 0
-"%PY%" -I "%~dp0src\BGH_V026.py" install --root "%ROOT%"
+"%PY%" -I "%~dp0src\BGH_V030.py" install --root "%ROOT%"
 set "RC=%ERRORLEVEL%"
 if not "%RC%"=="0" echo STOP: Do not transfer a failed or unverified build.
 pause

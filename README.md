@@ -4,9 +4,10 @@
 
 # bawertL Zelda OoTR Cheat Menu
 
+
 <p align="center">
   <img src="https://img.shields.io/badge/Platform-PS5-003791?style=for-the-badge" alt="PS5">
-  <img src="https://img.shields.io/badge/Version-V0.2.6-green?style=for-the-badge" alt="V0.2.6">
+  <img src="https://img.shields.io/badge/Version-V0.3.0-green?style=for-the-badge" alt="V0.3.0">
   <img src="https://img.shields.io/badge/License-GPL--3.0-blue?style=for-the-badge" alt="GPL-3.0">
   <img src="https://img.shields.io/badge/Status-Public_Beta-orange?style=for-the-badge" alt="Public Beta">
 </p>
@@ -29,7 +30,8 @@ Simply press **L3 + R3** on your DualSense controller and take control of your a
 
 - 🎮 **Native PS5 Integration** — Access your cheats directly within the game.
 - ⚡ **Install Once, Enjoy Every Session** — One-time setup for your installed version.
-- 🛡️ **16 Cheat Functions** — Customize your gaming experience.
+- 🛡️ **Expanded Cheats & Free Shop** — Gear, supplies, movement and world controls.
+- 🎵 **One-Push Ocarina** — Play learned melodies directly from the menu.
 - 🚀 **One-Click Easy Mode** — Activate multiple cheats with a single button.
 - 🌍 **31 Teleportation Destinations** — Explore Hyrule with ease.
 - 🔄 **Switch Age** — Change between Child and Adult Link.
@@ -50,7 +52,7 @@ Whether you want to explore Hyrule at your own pace, enjoy the story without unn
 
 ---
 
-## 📸 In-Game Preview
+## 📸 In-Game Preview (previous version V0.2.6)
 
 ### 🇬🇧 English — V0.2.6 (Easy Mode enabled)
 
@@ -60,15 +62,17 @@ Whether you want to explore Hyrule at your own pace, enjoy the story without unn
 
 ![German V0.2.6 menu on PS5](cheat-menu-v026-de.jpg)
 
-Actual photos of the developer's running PS5 menu, perspective-corrected, sharpened and compressed for readability. No menu labels or content have been altered.
+Historical photos of the developer's V0.2.6 PS5 menu, perspective-corrected, sharpened and compressed for readability. No menu labels or content have been altered.
+
+The V0.3.0 interface has been redesigned; these are not screenshots of the new version.
 
 The visual style is based on my own [Apple Design Skill](https://github.com/bawertl/Apple-Design-Skill).
 
 ---
 
-## ⚔️ All 16 Cheat Functions
+## ⚔️ Cheat Functions
 
-V0.2.6 includes 16 cheat functions, Easy Mode and a bilingual interface:
+V0.3.0 retains all 16 previous functions and adds time control, speed, experimental Noclip & Fly, one-push songs and the free shop:
 
 | Cheat | Options |
 |---|---|
@@ -88,33 +92,45 @@ V0.2.6 includes 16 cheat functions, Easy Mode and a bilingual interface:
 | Damage Multiplier | 1–10× |
 | Teleportation | 31 destinations |
 | Switch Age | Child ↔ Adult |
+| Time Control | 06:00 / 12:00 / 18:00 / 00:00 |
+| Super Speed | 1–3× in 0.5× steps |
+| Noclip & Fly | ON / OFF (experimental) |
+| Ocarina | Six fixed songs + configurable Scarecrow song |
+| Shop | 19 free articles |
 
 All individual cheats remain separately selectable.
 
 ---
 
-## ✨ What's New in V0.2.6
+## ✨ What's New in V0.3.0 — Freedom & Adventure Update
 
-- German / English language selector with both flags always visible in the main menu
-- English as the default language
-- Instant language switching without restarting the game
-- Separate language preference storage
-- Translated menu labels, controls, status messages and all 31 teleportation destinations
+- **New home screen:** Player and Equipment & Combat categories, Time Control, Switch Age, Easy Mode and Teleportation; direct song cards below.
+- **New free shop:** 19 articles with colorful custom icons and native inventory grants. Shop at bottom left, Epona at bottom right; controls and status centered.
+- **One-Push Ocarina:** automatically opens the ocarina and plays learned songs with a readiness delay. No manual note entry for the six fixed songs.
+- **Super Speed:** five steps, 1× to 3×. **Time Control:** four times of day; instant changes observed on the developer's PS5.
+- **Experimental Noclip & Fly:** move freely, rise with R2, descend with L2. Vertical snapback and collision limitations can occur.
+- **Easy Mode 2.0:** includes 2× damage, restored to 1× when switched off.
+- **DE/EN:** independent cheat-menu translation; English wallet label corrected to Unlock.
+- **Standalone + FastBuild:** supported clean installation or update, backups, verification and rollback.
 
-### Included Features
+## 🛍️ Free Shop
 
-- 16 cheat functions in a reorganized two-column menu; Infinite Health first
-- Separate bottom action bar: Easy Mode, Switch Age and Teleportation
-- Easy Mode activates eight switches and queues two inventory actions
-- Infinite Slingshot Ammo and 100 Gold Skulltula Tokens
-- Switch Age: retained one-shot action with map reload
-- Four-direction DualSense navigation
-- One Hit Kill and adjustable Damage Multiplier
-- Dedicated teleportation menu with 31 destinations
-- Improved ammunition refill logic and Maximum Wallet
-- FastBuild incremental compilation
-- One installer for a first installation or supported update
-- Automatic backup, verification and restoration
+| Category | Items |
+|---|---|
+| Shields | Deku, Hylian, Mirror |
+| Tunics & boots | Goron Tunic, Zora Tunic, Iron Boots, Hover Boots |
+| Consumables | Deku Sticks, Deku Nuts, Bombs, Bombchus, Arrows, Deku Seeds, Magic Beans |
+| Weapons | Kokiri Sword, Giant's Knife, Biggoron's Sword, Fairy Slingshot, Fairy Bow |
+
+Select **Shop** in the footer. Up/Down selects an item; Left/Right sets a consumable quantity (1–10); X requests the item and closes the overlay. Circle returns. The game performs the grant; the menu checks pouch counts. Unique gear is not duplicated. Capacity, equipment prerequisites and game rules still apply. Check your inventory before retrying an unconfirmed request.
+
+Merchant-summoning Business Scrub Seeds, bottles, potions, fairies and quest items are not included.
+
+## 🎵 One-Push Ocarina
+
+Select a learned melody on the home screen and press X. The menu closes and inputs its notes after a short readiness delay. Zelda's Lullaby, Saria's Song, Sun's Song, Song of Time and Song of Storms are cards; Epona's Song has its own horse icon in the footer. This does not unlock songs or bypass quest requirements.
+
+Scarecrow's Song requires your personally learned eight-note sequence in `bgh_scarecrow.txt` (see [README.txt](README.txt)). It is not automatically read from save data. The six fixed-song graphics are photo-derived monochrome masks, not extracted game textures; the scarecrow and shop graphics are project drawings.
 
 ---
 
@@ -129,7 +145,7 @@ Everything is designed to be operated directly with your DualSense controller.
 | X | Toggle / activate / enter value editing |
 | Left / Right | Change value while editing |
 | X | Confirm value |
-| Circle | Close menu |
+| Circle | Return to previous page / close home menu |
 
 No additional application is required during gameplay.
 
@@ -145,7 +161,7 @@ In the main cheat menu, press D-pad Up from the top row to reach the language se
 
 Both DE and EN are visible; use Left/Right to move focus and X to confirm the language. Press Down to return to the cheats.
 
-The menu includes translations for labels, status text, controls and all 31 travel destinations.
+The menu includes translations for categories, shop items, labels, status text, controls and all 31 travel destinations.
 
 The selection is stored in `/data/homebrew/PPSA93339/bgh_language.txt` on PS5, separately from saves and Longshot options.
 
@@ -170,9 +186,9 @@ Press X on the separate Easy Mode button to enable the following eight switches:
 - Infinite Arrows
 - Infinite Slingshot Ammo
 
-Two inventory actions are also queued: Maximum Wallet and 100 Gold Skulltula Tokens.
+Two inventory actions are also queued: Maximum Wallet and 100 Gold Skulltula Tokens. Damage Multiplier is set to 2×.
 
-Press X again while enabled to turn those eight switches off. Inventory changes already applied remain in the save. Individual cheats remain selectable. Infinite Health, Super Jump, One Hit Kill, Damage Multiplier, Switch Age and Teleportation are not part of this preset. Close the menu to let the game-thread inventory requests execute; the ON indicator refers to the preset switches, not confirmed inventory changes.
+Press X again while enabled to turn those eight switches off and restore Damage Multiplier to 1×. Inventory changes already applied remain in the save. Individual cheats remain selectable. Infinite Health, Super Jump, One Hit Kill, Switch Age and Teleportation are not part of this preset. Close the menu to let the game-thread inventory requests execute; the ON indicator refers to the preset switches, not confirmed inventory changes.
 
 ### Inventory Notes
 
@@ -190,9 +206,9 @@ Back up your save separately. Select **Switch Age / Alter wechseln** and press X
 
 **No previous BGH cheat release is required.**
 
-The standalone installer revision supports a direct first installation on a compatible, successfully built, unmodified Longshot Oberon project, or an update from exact supported BGH V0.2.1, V0.2.2, V0.2.3, V0.2.4 or V0.2.5 sources.
+The standalone installer revision supports a direct first installation on a compatible, successfully built, unmodified Longshot Oberon project, or an update from exact supported BGH V0.2.1, V0.2.2, V0.2.3, V0.2.4, V0.2.5, V0.2.6 or supported V0.2.7 development sources. Keep their backup manifests.
 
-It installs the final cheat sources in one transaction and uses the existing local build cache. It does not run older installers or intermediate compilations. The V0.2.5 game-thread runtime, all 16 cheat functions, Easy Mode and FastBuild are retained unchanged.
+It installs the final cheat sources in one transaction and uses the existing local build cache. It does not run older installers or intermediate compilations. The release builds on the tested dev4 game-thread implementation. FastBuild remains in place.
 
 The original Longshot Oberon build, compatible Windows tools and your own game files are still required. A first installation can take longer than an update. The cache guard refuses unexpected stale source files rather than silently starting an unrelated large rebuild.
 
@@ -222,7 +238,7 @@ The original Longshot Oberon build, compatible Windows tools and your own game f
    - If your Longshot folder is `C:\GAMES\longshot`, press Enter.
    - Otherwise, type or paste the full path to your own Longshot folder (for example `D:\Games\longshot`) and press Enter. You can copy it from the Windows Explorer address bar. The displayed default is not an automatically detected path.
 4. Press J (yes) at `Proceed? [J/N]`. The installer detects a supported first installation or update.
-5. Wait for the final message `BUILD-PRUEFUNG OK: V0.2.6, 16 functions + Easy Mode + DE/EN. Test present.` Do not transfer a failed or partial build.
+5. Wait for the final message `BUILD-PRUEFUNG OK: V0.3.0, native shop + Epona + DE/EN. Static verification only.` Do not transfer a failed or partial build.
 6. Close the game and transfer only `dist/PPSA93339/eboot.bin` from your selected Longshot folder to `/data/homebrew/PPSA93339/eboot.bin` via FTP.
 7. Restart the PS5, enable the homebrew environment and launch the game. Press L3 + R3 to open the cheat menu.
 
@@ -234,21 +250,13 @@ Included tools: `INSTALL.cmd` (install/update), `VERIFY.cmd` (verify local build
 
 ## ✅ Development & Testing Status
 
-The developer confirmed V0.2.6 runs on PS5 and switches between German and English, as shown above. 
+The developer tested the V0.2.7 development builds on PS5 firmware 13.60: the redesigned menu, Easy Mode 2× / 1×, speed steps, instant time changes, learned song playback, Epona, DE/EN and the English wallet correction. The dev4 shop was reported working, including regular Deku Nuts; not every item was individually documented. Combined Noclip & Fly remains experimental. V0.3.0 retains the dev4 gameplay implementation; the renamed release build itself still needs its final PS5 smoke test.
 
-**Local tests passed:** installer, rollback, bilingual menu and language file tests. 
+**Local checks passed:** 15 synthetic installation/rollback scenarios, including dev4 migration, C/C++ menu, navigation, song timing and simulated shop grants. These are not real console builds or game grants.
 
-### Remaining Validation
+**Known limitations:** Business Scrub Seeds, bottle contents and permanent 20-heart expansion are not included. The separate horizontal Noclip has been removed. Scarecrow playback needs manual configuration and remains unconfirmed on hardware. Combat modifiers may affect other nonplayer damage. Language persistence and a real fresh Windows installation on unmodified Oberon remain unverified. Keep a backup of your save and working executable.
 
-- Language persistence across a console/game restart
-- Real first installation on unmodified Oberon
-- Additional feedback from other users
-
- ### Known Notes
-
-Known cosmetic observation: the English PS5 photo shows the Maximum Wallet button as “Freischalten”, although the supplied source and host rendering test use “Unlock”. No functional change was made for this release. Combat modifiers may also affect other damage to nonplayer actors. The installer retains its original “Test present” success message.
-
-Always back up your game save before using inventory and age-changing functions. This project remains a **Public Beta**.
+This is a **Public Beta**. Feedback and compatibility reports are welcome.
 
 ---
 
@@ -275,6 +283,7 @@ Feel free to share successful installations, compatibility reports, bug reports,
 - **V0.2.4 Test** — age switch (developer PS5 test)
 - **V0.2.5** — Easy Mode, slingshot ammo, Skulltula count and reorganized menu
 - **V0.2.6** — DE/EN language selector and persistent language preference
+- **V0.3.0** — Freedom & Adventure: redesigned menu, free shop, one-push songs, speed, time, experimental flight and Easy Mode 2.0
 
 ---
 
