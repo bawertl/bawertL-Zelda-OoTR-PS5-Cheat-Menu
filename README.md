@@ -45,6 +45,10 @@ Whether you want to explore Hyrule at your own pace, enjoy the story without unn
 
 *Built for players. Designed for simplicity.*
 
+### ⭐ Enjoying this project?
+
+If you like my work, please leave a ⭐ on GitHub. It's free and motivates me to create more projects for the community!
+
 <p align="center">
   <a href="https://github.com/bawertl/bawertL-Zelda-OoTR-PS5-Cheat-Menu/releases/latest"><img src="https://img.shields.io/badge/DOWNLOAD-LATEST_RELEASE-238636?style=for-the-badge" alt="Download Latest Release"></a>
   <a href="https://ko-fi.com/bawertl"><img src="https://img.shields.io/badge/Buy_me_a_coffee-Ko--fi-FF5E5B?style=for-the-badge&amp;logo=ko-fi&amp;logoColor=white" alt="Support Development"></a>
