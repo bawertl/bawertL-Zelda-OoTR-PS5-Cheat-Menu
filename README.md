@@ -60,8 +60,6 @@ Whether you want to explore Hyrule at your own pace, enjoy the story without unn
 
 English and German are both available. Switch instantly using the **DE / EN** buttons in the top-right corner of the menu.
 
-*AI-enhanced preview based on the developer's actual V0.3.0 PS5 photo; not an unaltered screenshot. Some visual details, including the version lettering, may differ from the live menu.*
-
 The visual style is based on my own [Apple Design Skill](https://github.com/bawertl/Apple-Design-Skill).
 
 ---
