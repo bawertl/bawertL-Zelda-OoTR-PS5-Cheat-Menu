@@ -1,0 +1,39 @@
+name: Zelda ELF Probe V0.1.0 (experimental)
+on:
+  workflow_dispatch:
+  push:
+    branches: [elf-probe-v0.1.0]
+    paths: ['elf_probe/**', '.github/workflows/zelda-elf-probe.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build tools
+        run: sudo apt-get update && sudo apt-get install -y clang-18 lld-18 unzip
+      - name: Download and verify pinned SDK
+        run: |
+          curl --fail --location --retry 3 -o /tmp/sdk.zip https://github.com/ps5-payload-dev/sdk/releases/download/v0.42/ps5-payload-sdk.zip
+          echo '8cfbc7cd5811e719eb4f0c47eea668d3dc7b40bc8ab11c4a5031d40c23ec02da  /tmp/sdk.zip' | sha256sum -c -
+          sudo unzip -q /tmp/sdk.zip -d /opt
+          test -f /opt/ps5-payload-sdk/toolchain/prospero.mk
+      - name: Host helper tests
+        run: cc -std=c11 -Wall -Wextra -Werror elf_probe/tests/test_core.c -o /tmp/test_core && /tmp/test_core
+      - name: Build PS5 ELF
+        env:
+          PS5_PAYLOAD_SDK: /opt/ps5-payload-sdk
+        run: |
+          make -C elf_probe
+          cd elf_probe
+          readelf -h -l -d bawertL_Zelda_ELF_Probe_V0.1.0.elf
+          sha256sum bawertL_Zelda_ELF_Probe_V0.1.0.elf > SHA256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bawertL_Zelda_ELF_Probe_V0.1.0_TEST
+          path: |
+            elf_probe/bawertL_Zelda_ELF_Probe_V0.1.0.elf
+            elf_probe/SHA256.txt
+          if-no-files-found: error
