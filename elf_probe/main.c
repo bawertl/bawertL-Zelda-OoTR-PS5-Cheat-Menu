@@ -122,7 +122,7 @@ static int mono_ms(uint64_t *ms);
 struct pad_probe { int fd; unsigned packets, rejected, errors, combos; uint64_t since; };
 static void toast(const char *message){
     struct {char reserved[45];char message[3075];} req={0};
-    snprintf(req.message,sizeof req.message,"bawertL Zelda ELF Probe V0.1.4\n%s",message);
+    snprintf(req.message,sizeof req.message,"bawertL Zelda ELF Probe V0.1.5\n%s",message);
     int rc=sceKernelSendNotificationRequest(0,&req,sizeof req,0);
     report("NOTIFY rc=0x%x message=%s\n",(unsigned)rc,message);
 }
@@ -142,7 +142,7 @@ static void pad_open(struct pad_probe *p,unsigned elapsed){
     addr.sin_family=AF_INET;addr.sin_port=htons(BGH_BRIDGE_PORT);addr.sin_addr.s_addr=htonl(INADDR_LOOPBACK);
     if(bind(fd,(const struct sockaddr *)&addr,sizeof addr)!=0){p->errors++;report("BRIDGE bind failed errno=%d\n",errno);close(fd);return;}
     p->fd=fd;p->since=now;
-    report("BRIDGE ready t=%us; local only; release L3 and R3, then press both\n",elapsed);
+    report("BRIDGE ready t=%us; local only; release RIGHT and R3, then press both\n",elapsed);
 }
 static void pad_tick(struct pad_probe *p,unsigned elapsed){
     if(p->fd<0)return;
@@ -155,7 +155,7 @@ static void pad_tick(struct pad_probe *p,unsigned elapsed){
         if(nsrc<sizeof source||source.sin_family!=AF_INET||source.sin_addr.s_addr!=htonl(INADDR_LOOPBACK)||source.sin_port!=htons(BGH_OVERLAY_PORT)||mono_ms(&now)!=0||!bgh_event_valid(buf,(size_t)n,now,p->since)){
             p->rejected++;continue;
         }
-        if(p->combos==0){p->combos++;report("COMBO DETECTED t=%us L3+R3; local overlay event; no cheats or menu active\n",elapsed);toast("Controller successfully detected! L3 + R3. Diagnostic only.");}
+        if(p->combos==0){p->combos++;report("MENU OPEN EVENT t=%us RIGHT+R3; UI widgets created/shown by companion; visual confirmation required; no cheats active\n",elapsed);toast("ELF menu opened (UI diagnostic). RIGHT + R3. No cheats active.");}
     }
 }
 /* VM mapping metadata only. Never read or modify bytes in the target process.
@@ -306,7 +306,7 @@ int main(void){
     if(fd>=0){logfile=fdopen(fd,"w");if(!logfile)close(fd);}
     report("bawertL Zelda ELF Probe v%s\n",BGH_PROBE_VERSION);
     if(logfile)report("log=%s\n",path);else report("log unavailable; stdout only\n");
-    report("Diagnostic only: process and VM metadata, local controller-event receiver, notifications; this receiver does not inject, read game memory contents, modify saves or eboot. Modified companion overlay retains its upstream system UI hooks.\n");
+    report("Diagnostic only: process and VM metadata, local menu-open event receiver, notifications; this receiver does not inject, read game memory contents, modify saves or eboot. Modified companion overlay retains its upstream system UI hooks.\n");
     probe_image();
     int result=observe();
     if(logfile)fclose(logfile);
