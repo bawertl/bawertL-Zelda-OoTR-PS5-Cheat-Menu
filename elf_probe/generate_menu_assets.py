@@ -29,7 +29,7 @@ def shell(title,sub):
     im,rr,text,line,dot=canvas()
     rr((2,2,W-3,H-3),26,(22,25,32,246),(88,97,111,255),1)
     text(26,24,'bawertL Zelda OoTR Cheat Menu',31,white,True)
-    text(27,65,'V0.1.8  |  ELF EDITION  |  '+sub,18,soft)
+    text(27,65,'V0.1.9  |  ELF EDITION  |  '+sub,18,soft)
     rr((818,28,1053,63),15,(46,52,64,255))
     text(836,36,'PREVIEW - LOCKED',17,blue,True)
     text(26,105,title,22,white,True)

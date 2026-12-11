@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Apply V0.1.8 single-start diagnostics to the exact DualSense Overlay v1.0.1 source.
+"""Apply V0.1.9 single-start diagnostics to the exact DualSense Overlay v1.0.1 source.
 Retain its original loader, controller read path, system hooks and offsets.
 """
 import argparse
@@ -29,7 +29,6 @@ def transform(text):
     replace('    s->valid = false;\n', '    s->valid = false;\n    s->bgh_connected = false;\n')
     replace('    s->buttons = buttons;\n', '    s->bgh_connected = true;\n    s->buttons = buttons;\n')
     replace('void release_all_sprite_handles(MonoObject* root) {\n', 'void bgh_menu_remove(MonoObject* root);\n\nvoid release_all_sprite_handles(MonoObject* root) {\n    bgh_menu_remove(root);\n')
-    replace('        "id_pad_touch",\n', '        "id_pad_touch",\n        "id_bgh018_base",\n        "id_bgh018_selection",\n        "id_bgh018_detail",\n        "id_bgh018_row",\n        "id_bgh018_blocked",\n')
     # Strict return is opt-in only for our own menu sprites. Original calls
     # retain the upstream default behavior.
     replace('    const char* uri) {\n\n    MonoClass* klass = mono_class_from_name_(\n        g_pui_image,\n        "Sce.PlayStation.PUI.UI2",\n        "ImageBox");', '    const char* uri, bool bgh_strict = false) {\n\n    MonoClass* klass = mono_class_from_name_(\n        g_pui_image,\n        "Sce.PlayStation.PUI.UI2",\n        "ImageBox");')
@@ -56,8 +55,8 @@ def transform(text):
     # source for provenance and the original upstream helpers. Exact source
     # hash/anchor checks in the patch driver prevent applying to other versions.
     replace('    if (p.buttons != g_last_buttons) {',
-            '    if (false) { // BGH018: disable only controller sprite painting.\n    if (p.buttons != g_last_buttons) {')
-    replace('\n}\n\nvoid application_update_hook(MonoObject* instance) {', '\n    } // BGH018 controller painting only\n}\n\nvoid application_update_hook(MonoObject* instance) {')
+            '    if (false) { // BGH019: disable only controller sprite painting.\n    if (p.buttons != g_last_buttons) {')
+    replace('\n}\n\nvoid application_update_hook(MonoObject* instance) {', '\n    } // BGH019 controller painting only\n}\n\nvoid application_update_hook(MonoObject* instance) {')
     return text
 
 def replace_once(text, old, new):
@@ -67,6 +66,7 @@ def replace_once(text, old, new):
 
 def transform_controller(text):
     text=replace_once(text, '#include "state_sender.hpp"', '#include "state_sender.hpp"\n#include "probe_worker.h"')
+    text=replace_once(text, 'extern "C" int main() {\n    run_tracked_worker();', 'extern "C" int main() {\n    if (!bgh_probe_claim()) return 1;\n    run_tracked_worker();')
     text=replace_once(text, '    const common_fps::OverlayConfig overlay_config{};', '    const common_fps::OverlayConfig overlay_config{};\n    bgh_probe_start();')
     return replace_once(text, '        platform.sleep_ms(50);', '        bgh_probe_tick();\n        platform.sleep_ms(50);')
 

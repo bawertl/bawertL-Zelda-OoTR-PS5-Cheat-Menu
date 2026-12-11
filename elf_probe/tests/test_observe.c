@@ -64,7 +64,15 @@ static int observe(void){
     watch_fd=-1;free(watch_list);watch_list=NULL;watch_started=0;watch_session=0;watch_last=0;hide_target=0;
     bgh_probe_tick(); /* before start: no-op */
     assert(ticks==0);
-    bgh_probe_start();
+    /* Occupied watchdog port: refuse before startup, no observer or log. */
+    int blocker=socket(AF_INET,SOCK_DGRAM,0);assert(blocker>=0);
+    struct sockaddr_in guard={0};guard.sin_family=AF_INET;guard.sin_port=htons(BGH_STATUS_SOURCE_PORT);guard.sin_addr.s_addr=htonl(INADDR_LOOPBACK);
+    assert(bind(blocker,(struct sockaddr*)&guard,sizeof guard)==0);
+    assert(!bgh_probe_claim());bgh_probe_start();assert(!worker_started&&watch_fd<0&&logfile==NULL);
+    close(blocker);
+    assert(bgh_probe_claim());int claimed=watch_fd;assert(bgh_probe_claim()&&watch_fd==claimed);
+    bgh_probe_start();assert(watch_fd==claimed);
+    blocker=socket(AF_INET,SOCK_DGRAM,0);assert(blocker>=0);assert(bind(blocker,(struct sockaddr*)&guard,sizeof guard)<0&&errno==EADDRINUSE);close(blocker);
     struct observed *initial=embedded.prev;
     bgh_probe_start(); /* idempotent */
     assert(embedded.prev==initial);
@@ -75,6 +83,8 @@ static int observe(void){
         if(!embedded.finished)fake_nanosleep(NULL,NULL);
     }
     assert(embedded.pad.fd==-1&&embedded.prev==NULL&&embedded.curr==NULL&&logfile==NULL);
+    assert(watch_fd==claimed);
+    blocker=socket(AF_INET,SOCK_DGRAM,0);assert(blocker>=0);assert(bind(blocker,(struct sockaddr*)&guard,sizeof guard)<0&&errno==EADDRINUSE);close(blocker);
     unsigned scans=embedded.scans;
     bgh_probe_tick();bgh_probe_start();assert(embedded.scans==scans&&embedded.finished);
     if(scenario==0){

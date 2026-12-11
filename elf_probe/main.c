@@ -123,7 +123,7 @@ static int mono_ms(uint64_t *ms);
 struct pad_probe { int fd; unsigned packets, rejected, errors, combos; uint64_t since; };
 static void toast(const char *message){
     struct {char reserved[45];char message[3075];} req={0};
-    snprintf(req.message,sizeof req.message,"bawertL Zelda ELF Probe V0.1.8\n%s",message);
+    snprintf(req.message,sizeof req.message,"bawertL Zelda ELF Probe V0.1.9\n%s",message);
     int rc=sceKernelSendNotificationRequest(0,&req,sizeof req,0);
     report("NOTIFY rc=0x%x message=%s\n",(unsigned)rc,message);
 }
@@ -346,6 +346,20 @@ static struct observed watch_target;
 static uint64_t watch_last,watch_session;
 static int watch_started,watch_fd=-1;
 static unsigned watch_errors,watch_socket_errors;
+/* The bound source socket is also the process-lifetime singleton lease.
+ * No SO_REUSEADDR/SO_REUSEPORT: a concurrent second controller must stop
+ * BEFORE upstream logging, injection or sender setup. The OS releases it on exit.
+ * This is not a guard against unrelated overlays or a previously orphaned hook. */
+int bgh_probe_claim(void){
+    if(watch_fd>=0)return 1;
+    int fd=socket(AF_INET,SOCK_DGRAM,0);
+    if(fd<0){report("BGH019 START REFUSED: socket errno=%d\n",errno);return 0;}
+    struct sockaddr_in a={0};a.sin_family=AF_INET;a.sin_port=htons(BGH_STATUS_SOURCE_PORT);a.sin_addr.s_addr=htonl(INADDR_LOOPBACK);
+    if(bind(fd,(const struct sockaddr *)&a,sizeof a)!=0){
+        int e=errno;close(fd);report("BGH019 START REFUSED: watchdog source port %u unavailable errno=%d\n",BGH_STATUS_SOURCE_PORT,e);return 0;
+    }
+    watch_fd=fd;return 1;
+}
 static void watch_tick(void){
     uint64_t now;if(mono_ms(&now)!=0)return;
     if(watch_started&&now>=watch_last&&now-watch_last<1000u)return;
@@ -361,22 +375,18 @@ static void watch_tick(void){
         watch_target=*target;watch_session=now?now:1;
     }
     if(old!=watch_session)report("WATCH target session=%" PRIu64 " matches=%u pid=%d\n",watch_session,matches,watch_session?(int)watch_target.pid:0);
-    if(watch_fd<0){
-        int fd=socket(AF_INET,SOCK_DGRAM,0);if(fd<0){if(++watch_socket_errors<=5)report("WATCH socket failed errno=%d\n",errno);return;}
-        struct sockaddr_in a={0};a.sin_family=AF_INET;a.sin_port=htons(BGH_STATUS_SOURCE_PORT);a.sin_addr.s_addr=htonl(INADDR_LOOPBACK);
-        if(bind(fd,(const struct sockaddr *)&a,sizeof a)!=0){if(++watch_socket_errors<=5)report("WATCH bind failed errno=%d\n",errno);close(fd);return;}
-        watch_fd=fd;
-    }
+    if(watch_fd<0)return; // startup claim owns the same socket for the entire worker lifetime
     unsigned char packet[BGH_STATUS_SIZE];bgh_status_encode(packet,now,watch_session);
     struct sockaddr_in dest={0};dest.sin_family=AF_INET;dest.sin_port=htons(BGH_STATUS_PORT);dest.sin_addr.s_addr=htonl(INADDR_LOOPBACK);
     if(sendto(watch_fd,packet,sizeof packet,MSG_DONTWAIT,(const struct sockaddr *)&dest,sizeof dest)!=(ssize_t)sizeof packet&&++watch_socket_errors<=5)report("WATCH send failed errno=%d\n",errno);
 }
 static int worker_started;
 void bgh_probe_start(void){
-    if(worker_started)return;
+    if(worker_started||!bgh_probe_claim())return;
     worker_started=1;
     open_probe_log();
     report("SINGLE ELF: observer and overlay controller share existing main loop; no new thread or process\n");
+    report("BGH019 singleton source port %u claimed before upstream worker\n",BGH_STATUS_SOURCE_PORT);
     report("WATCH persistent target gate 1 Hz; process metadata only, not foreground or guest build proof; verbose diagnostic ends after 120s\n");
     (void)observe_init(&embedded);
 }

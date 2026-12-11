@@ -5,8 +5,9 @@ T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 for compiler in "${CC_GCC:-gcc}" "${CC_CLANG:-clang}"; do
   # The production C translation unit has no independent entry point or
-  # blocking sleep/thread/fork dependency. Only the two worker entry points.
+  # blocking sleep/thread/fork dependency. Only the three worker entry points.
   "$compiler" -std=c11 -D_POSIX_C_SOURCE=200809L -DBGH_EMBEDDED_PROBE=1 -Wall -Wextra -Werror -Itests/mock -c main.c -o "$T/worker.o"
+  nm --defined-only "$T/worker.o" | grep -Eq ' T bgh_probe_claim$'
   nm --defined-only "$T/worker.o" | grep -Eq ' T bgh_probe_start$'
   nm --defined-only "$T/worker.o" | grep -Eq ' T bgh_probe_tick$'
   if nm "$T/worker.o" | grep -Eq ' [TU] (main|nanosleep|pthread_create|fork)$'; then

@@ -35,3 +35,6 @@ Alle Spielfunktionen bleiben bis zu einem belastbaren Implementierungsnachweis g
 
 ## V0.1.8 addendum — still no gameplay backend
 The supplied V0.1.7 hardware log `24gbXn` has `VM END records=15324 valid=1 clue_records=3 base=1 image=1 data=1` at the last VM scan (101 s). The image and data clue regions have protection 0x3. These are VM metadata, not content, offsets, guest-build identity or proof of a safe write route. Gemini's independent review correctly identifies the missing exact guest-build identity, externally validated access and thread-safe active game context. V0.1.8 adds a lifecycle gate, not these proofs. No read/write of game bytes, no external guest calls, no native game command transport, no unlocked entry. Only after stability and a separately verified runtime identity can the gameplay backend be evaluated. Original V0.3.0 source is unchanged.
+
+## V0.1.9 addendum — page stability only
+The V0.1.8 real ShellUI trace establishes a PUI detach failure at the Teleportation page boundary, not a guest execution error. V0.1.9 replaces normal detach/reorder with lazy stable page groups and guards against overlapping controller starts. No guest build/access proof has been added. All actions remain LOCKED; V0.3.0 is unchanged. Hardware stability and resource use must be confirmed before further backend work.
