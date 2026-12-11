@@ -5,7 +5,7 @@
 extern "C" {
 #endif
 /* Call once, then from the same resident controller loop. No internal sleep,
- * no second process or thread. The observer stops after 120 seconds. */
+ * no second process or thread. Verbose observer stops after 120 seconds; target watchdog stays resident. */
 void bgh_probe_start(void);
 void bgh_probe_tick(void);
 #ifdef __cplusplus

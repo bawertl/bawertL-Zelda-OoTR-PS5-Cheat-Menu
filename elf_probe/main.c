@@ -70,7 +70,7 @@ static void process_path(struct observed *o){
     if(sysctl(mib,4,o->path,&n,NULL,0)!=0){o->path_errno=errno;o->path[0]=0;return;}
     if(n==0||n>sizeof o->path||!memchr(o->path,0,n)){o->path_errno=EINVAL;o->path[0]=0;return;}
 }
-static int snapshot(struct observed *list,size_t *count){
+static int snapshot(struct observed *list,size_t *count,int verbose){
     int mib[4]={CTL_KERN,KERN_PROC,KERN_PROC_PROC,0};
     *count=0;
     for(int attempt=0;attempt<3;attempt++){
@@ -100,7 +100,7 @@ static int snapshot(struct observed *list,size_t *count){
             /* The previous path API returned ENOENT for every process.
              * Keep the optional check for exact metadata candidates only. */
             o.path_errno=-1; /* not queried */
-            if(o.pid!=getpid()&&target_candidate(o.title,o.cmd,o.app_rc,o.app_id)){
+            if(verbose&&o.pid!=getpid()&&target_candidate(o.title,o.cmd,o.app_rc,o.app_id)){
                 o.path_errno=0;process_path(&o);
             }
             o.flags=o.pid==getpid()?0:match_flags(o.title,o.cmd,o.path);
@@ -123,7 +123,7 @@ static int mono_ms(uint64_t *ms);
 struct pad_probe { int fd; unsigned packets, rejected, errors, combos; uint64_t since; };
 static void toast(const char *message){
     struct {char reserved[45];char message[3075];} req={0};
-    snprintf(req.message,sizeof req.message,"bawertL Zelda ELF Probe V0.1.7\n%s",message);
+    snprintf(req.message,sizeof req.message,"bawertL Zelda ELF Probe V0.1.8\n%s",message);
     int rc=sceKernelSendNotificationRequest(0,&req,sizeof req,0);
     report("NOTIFY rc=0x%x message=%s\n",(unsigned)rc,message);
 }
@@ -156,7 +156,7 @@ static void pad_tick(struct pad_probe *p,unsigned elapsed){
         if(nsrc<sizeof source||source.sin_family!=AF_INET||source.sin_addr.s_addr!=htonl(INADDR_LOOPBACK)||source.sin_port!=htons(BGH_OVERLAY_PORT)||mono_ms(&now)!=0||!bgh_event_valid(buf,(size_t)n,now,p->since)){
             p->rejected++;continue;
         }
-        if(p->combos==0){p->combos++;report("MENU OPEN EVENT t=%us RIGHT+R3; UI widgets created/shown by companion; visual confirmation required; no cheats active\n",elapsed);toast("ELF menu opened (UI diagnostic). RIGHT + R3. No cheats active.");}
+        p->combos++;report("MENU OPEN EVENT t=%us RIGHT+R3; UI widgets created/shown by companion; visual confirmation required; no cheats active\n",elapsed);if(p->combos==1)toast("ELF menu opened (UI diagnostic). RIGHT + R3. No cheats active.");
     }
 }
 /* VM mapping metadata only. Never read or modify bytes in the target process.
@@ -252,7 +252,7 @@ static void observe_scan(struct probe_observer *s,unsigned elapsed){
     static const unsigned map_offsets[]={0,15,45,90};
     size_t cn=0;
     uint64_t scan_start=0,scan_end=0;int ts=mono_ms(&scan_start);
-    int snap_rc=snapshot(s->curr,&cn);int te=mono_ms(&scan_end);
+    int snap_rc=snapshot(s->curr,&cn,1);int te=mono_ms(&scan_end);
     int timing_ok=ts==0&&te==0&&scan_end>=scan_start;
     if(timing_ok){uint64_t dt=scan_end-scan_start;s->scan_ms_total+=dt;s->timed_scans++;if(dt>s->scan_ms_max)s->scan_ms_max=dt;}
     if(snap_rc==0){
@@ -334,21 +334,57 @@ static void open_probe_log(void){
     report("Diagnostic only: process and VM metadata, local menu-open event receiver, notifications; no game memory contents access, save or eboot modification. Existing overlay system UI hooks unchanged.\n");
     probe_image();
 }
+#ifndef BGH_EMBEDDED_PROBE
 static void close_probe_log(void){if(logfile){fclose(logfile);logfile=NULL;}}
+#endif
 #ifdef BGH_EMBEDDED_PROBE
+/* Independent, bounded lifecycle monitor. No VM scans or notifications here.
+ * Separate port from diagnostic events; runs even after observe_finish(). */
 static struct probe_observer embedded;
+static struct observed *watch_list;
+static struct observed watch_target;
+static uint64_t watch_last,watch_session;
+static int watch_started,watch_fd=-1;
+static unsigned watch_errors,watch_socket_errors;
+static void watch_tick(void){
+    uint64_t now;if(mono_ms(&now)!=0)return;
+    if(watch_started&&now>=watch_last&&now-watch_last<1000u)return;
+    watch_started=1;watch_last=now;
+    if(!watch_list)watch_list=calloc(MAX_PROCS,sizeof *watch_list);
+    size_t count=0;unsigned matches=0;const struct observed *target=NULL;
+    if(watch_list&&snapshot(watch_list,&count,0)==0){
+        for(size_t i=0;i<count;i++)if(watch_list[i].pid!=getpid()&&target_candidate(watch_list[i].title,watch_list[i].cmd,watch_list[i].app_rc,watch_list[i].app_id)){matches++;target=&watch_list[i];}
+    }else if(++watch_errors<=5)report("WATCH scan failed; inactive\n");
+    uint64_t old=watch_session;
+    if(matches!=1)watch_session=0;
+    else if(!watch_session||!same_identity(&watch_target,target)){
+        watch_target=*target;watch_session=now?now:1;
+    }
+    if(old!=watch_session)report("WATCH target session=%" PRIu64 " matches=%u pid=%d\n",watch_session,matches,watch_session?(int)watch_target.pid:0);
+    if(watch_fd<0){
+        int fd=socket(AF_INET,SOCK_DGRAM,0);if(fd<0){if(++watch_socket_errors<=5)report("WATCH socket failed errno=%d\n",errno);return;}
+        struct sockaddr_in a={0};a.sin_family=AF_INET;a.sin_port=htons(BGH_STATUS_SOURCE_PORT);a.sin_addr.s_addr=htonl(INADDR_LOOPBACK);
+        if(bind(fd,(const struct sockaddr *)&a,sizeof a)!=0){if(++watch_socket_errors<=5)report("WATCH bind failed errno=%d\n",errno);close(fd);return;}
+        watch_fd=fd;
+    }
+    unsigned char packet[BGH_STATUS_SIZE];bgh_status_encode(packet,now,watch_session);
+    struct sockaddr_in dest={0};dest.sin_family=AF_INET;dest.sin_port=htons(BGH_STATUS_PORT);dest.sin_addr.s_addr=htonl(INADDR_LOOPBACK);
+    if(sendto(watch_fd,packet,sizeof packet,MSG_DONTWAIT,(const struct sockaddr *)&dest,sizeof dest)!=(ssize_t)sizeof packet&&++watch_socket_errors<=5)report("WATCH send failed errno=%d\n",errno);
+}
 static int worker_started;
 void bgh_probe_start(void){
     if(worker_started)return;
     worker_started=1;
     open_probe_log();
     report("SINGLE ELF: observer and overlay controller share existing main loop; no new thread or process\n");
-    if(observe_init(&embedded)!=0)close_probe_log();
+    report("WATCH persistent target gate 1 Hz; process metadata only, not foreground or guest build proof; verbose diagnostic ends after 120s\n");
+    (void)observe_init(&embedded);
 }
 void bgh_probe_tick(void){
-    if(!worker_started||embedded.finished)return;
-    observe_step(&embedded);
-    if(embedded.finished)close_probe_log();
+    if(!worker_started)return;
+    watch_tick();
+    if(!embedded.finished)observe_step(&embedded);
+    /* Keep log open for sparse lifecycle transitions after diagnostic window. */
 }
 #else
 int main(void){

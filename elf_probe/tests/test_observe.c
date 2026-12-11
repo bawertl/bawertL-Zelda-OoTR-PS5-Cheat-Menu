@@ -18,6 +18,9 @@
 #include <assert.h>
 static unsigned ticks, notices, map_calls, path_calls;
 static int scenario, map_failure, source_fd=-1;
+#ifdef TEST_EMBEDDED
+static int watch_dst=-1, hide_target=0;
+#endif
 int fake_clock(clockid_t id,struct timespec *t){(void)id;t->tv_sec=ticks/20;t->tv_nsec=(ticks%20)*50000000L;return 0;}
 static void send_event(unsigned mode){
     struct sockaddr_in d={0};d.sin_family=AF_INET;d.sin_addr.s_addr=htonl(INADDR_LOOPBACK);d.sin_port=htons(BGH_BRIDGE_PORT);
@@ -44,6 +47,9 @@ int sysctl(const int *m,unsigned int len,void *out,size_t *n,const void *in,size
         memcpy(out,v,sizeof v);*n=sizeof v;return 0;
     }
     struct kinfo_proc records[3]={0};size_t count=ticks<20?1:3;
+#ifdef TEST_EMBEDDED
+    if(hide_target)count=1;
+#endif
     records[0].ki_structsize=sizeof records[0];records[0].ki_pid=123;strcpy(records[0].ki_comm,"eboot.bin");
     records[1]=records[0];records[1].ki_pid=1234;records[1].ki_start.tv_sec=1;records[2]=records[1];if(scenario==1)records[2].ki_pid=1235;
     size_t bytes=count*sizeof records[0];if(!out){*n=bytes;return 0;}assert(*n>=bytes);memcpy(out,records,bytes);*n=bytes;return 0;
@@ -54,6 +60,8 @@ int sysctl(const int *m,unsigned int len,void *out,size_t *n,const void *in,size
 int fake_mkstemp(char *path){(void)path;errno=EACCES;return -1;}
 static int observe(void){
     worker_started=0;
+    if(watch_fd>=0)close(watch_fd);
+    watch_fd=-1;free(watch_list);watch_list=NULL;watch_started=0;watch_session=0;watch_last=0;hide_target=0;
     bgh_probe_tick(); /* before start: no-op */
     assert(ticks==0);
     bgh_probe_start();
@@ -69,6 +77,14 @@ static int observe(void){
     assert(embedded.pad.fd==-1&&embedded.prev==NULL&&embedded.curr==NULL&&logfile==NULL);
     unsigned scans=embedded.scans;
     bgh_probe_tick();bgh_probe_start();assert(embedded.scans==scans&&embedded.finished);
+    if(scenario==0){
+        assert(watch_session!=0);uint64_t old=watch_session;
+        watch_dst=socket(AF_INET,SOCK_DGRAM,0);assert(watch_dst>=0);struct sockaddr_in a={0};a.sin_family=AF_INET;a.sin_port=htons(BGH_STATUS_PORT);a.sin_addr.s_addr=htonl(INADDR_LOOPBACK);assert(bind(watch_dst,(struct sockaddr*)&a,sizeof a)==0);
+        ticks+=20;hide_target=1;bgh_probe_tick();assert(watch_session==0&&embedded.scans==scans);
+        unsigned char packet[BGH_STATUS_SIZE];struct bgh_status status={0};assert(recv(watch_dst,packet,sizeof packet,MSG_DONTWAIT)==sizeof packet);assert(bgh_status_accept(&status,packet,sizeof packet,(uint64_t)ticks*50));assert(!bgh_status_live(&status,(uint64_t)ticks*50));
+        ticks+=20;hide_target=0;bgh_probe_tick();assert(watch_session!=0&&watch_session!=old&&embedded.scans==scans);assert(recv(watch_dst,packet,sizeof packet,MSG_DONTWAIT)==sizeof packet);assert(bgh_status_accept(&status,packet,sizeof packet,(uint64_t)ticks*50));assert(bgh_status_live(&status,(uint64_t)ticks*50)==watch_session);
+        close(watch_dst);ticks-=40;
+    }
     return embedded.result;
 }
 #endif

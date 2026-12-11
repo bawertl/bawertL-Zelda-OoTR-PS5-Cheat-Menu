@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Apply V0.1.7 single-start diagnostics to the exact DualSense Overlay v1.0.1 source.
+"""Apply V0.1.8 single-start diagnostics to the exact DualSense Overlay v1.0.1 source.
 Retain its original loader, controller read path, system hooks and offsets.
 """
 import argparse
@@ -29,14 +29,19 @@ def transform(text):
     replace('    s->valid = false;\n', '    s->valid = false;\n    s->bgh_connected = false;\n')
     replace('    s->buttons = buttons;\n', '    s->bgh_connected = true;\n    s->buttons = buttons;\n')
     replace('void release_all_sprite_handles(MonoObject* root) {\n', 'void bgh_menu_remove(MonoObject* root);\n\nvoid release_all_sprite_handles(MonoObject* root) {\n    bgh_menu_remove(root);\n')
-    replace('        "id_pad_touch",\n', '        "id_pad_touch",\n        "id_bgh017_base",\n        "id_bgh017_selection",\n        "id_bgh017_detail",\n        "id_bgh017_row",\n        "id_bgh017_blocked",\n')
+    replace('        "id_pad_touch",\n', '        "id_pad_touch",\n        "id_bgh018_base",\n        "id_bgh018_selection",\n        "id_bgh018_detail",\n        "id_bgh018_row",\n        "id_bgh018_blocked",\n')
     # Strict return is opt-in only for our own menu sprites. Original calls
     # retain the upstream default behavior.
     replace('    const char* uri) {\n\n    MonoClass* klass = mono_class_from_name_(\n        g_pui_image,\n        "Sce.PlayStation.PUI.UI2",\n        "ImageBox");', '    const char* uri, bool bgh_strict = false) {\n\n    MonoClass* klass = mono_class_from_name_(\n        g_pui_image,\n        "Sce.PlayStation.PUI.UI2",\n        "ImageBox");')
     replace('             name, ok, static_cast<void*>(exception), uri);\n    return box;', '             name, ok, static_cast<void*>(exception), uri);\n    return (!bgh_strict || (ok && !exception)) ? box : nullptr;')
     replace('void draw_pad_overlay() {\n', '#include "menu_renderer.inc"\n\nvoid draw_pad_overlay() {\n')
-    replace('    if (!root) {\n        g_sprites_built = false;', '    if (!root) {\n        bgh_menu_remove(nullptr);\n        g_sprites_built = false;')
-    replace('    if (!pad_read(&p) || !p.valid)\n        return;\n', '''    if (!pad_read(&p) || !p.valid) {
+    replace('        cleanup_orphan_sprites(root);', '        bgh_menu_remove(root);\n        cleanup_orphan_sprites(root);')
+    replace('    ++calls;\n', '    ++calls;\n    bgh_poll_status();\n')
+    replace('    if (!refresh_game_scene()) {\n        if (g_sprites_built) {', '    if (!refresh_game_scene()) {\n        bgh_menu_remove(nullptr);\n        bgh_heartbeat(nullptr,0,0,0,0);\n        if (g_sprites_built) {')
+    replace('    if (!root) {\n        g_sprites_built = false;', '    if (!root) {\n        bgh_menu_remove(nullptr);\n        bgh_heartbeat(nullptr,0,0,0,0);\n        g_sprites_built = false;')
+    replace('    if (!pad_read(&p) || !p.valid)\n        return;\n', '''    const bool bgh_pad_ok=pad_read(&p);
+    bgh_heartbeat(root,bgh_pad_ok,bgh_pad_ok&&p.valid,bgh_pad_ok&&p.valid&&p.bgh_connected,bgh_pad_ok&&p.valid?p.buttons:0);
+    if (!bgh_pad_ok || !p.valid) {
         bgh_menu_update(root,0,0);
         return;
     }
@@ -51,7 +56,8 @@ def transform(text):
     # source for provenance and the original upstream helpers. Exact source
     # hash/anchor checks in the patch driver prevent applying to other versions.
     replace('    if (p.buttons != g_last_buttons) {',
-            '    return; // BGH017: controller graphic hidden; input retained.\n    if (p.buttons != g_last_buttons) {')
+            '    if (false) { // BGH018: disable only controller sprite painting.\n    if (p.buttons != g_last_buttons) {')
+    replace('\n}\n\nvoid application_update_hook(MonoObject* instance) {', '\n    } // BGH018 controller painting only\n}\n\nvoid application_update_hook(MonoObject* instance) {')
     return text
 
 def replace_once(text, old, new):

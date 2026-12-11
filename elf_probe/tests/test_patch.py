@@ -39,12 +39,16 @@ void another_function() {
     }
 }
 void draw_pad_overlay() {
+    ++calls;
     if (!refresh_game_scene()) {
         if (g_sprites_built) {
         }
     }
     if (!root) {
         g_sprites_built = false;
+    }
+    if (!g_sprites_built) {
+        cleanup_orphan_sprites(root);
     }
     make_sprite(root, "base", 0, 0, 0, 0, 0, true, kBaseOpacity);
     make_sprite(root, "cap", 0, 0, 0, w, h, true, kSpriteOpacity);
@@ -54,13 +58,16 @@ void draw_pad_overlay() {
         set_widget_visible(sprite,true);
     }
 }
+
+void application_update_hook(MonoObject* instance) {
+}
 '''
 result=mod.transform(fixture)
 assert result.count('#include "menu_renderer.inc"')==1
 assert 'bgh_menu_update(root,p.bgh_connected ? 1 : 0,p.buttons);' in result
 assert 'bgh_menu_remove(root);' in result and 'bgh_menu_remove(nullptr);' in result
 assert 'false, kBaseOpacity);' in result and 'w, h, false, kSpriteOpacity);' in result
-assert result.index('bgh_menu_update(root,p.bgh_connected') < result.index('return; // BGH017: controller graphic hidden') < result.index('set_widget_visible(sprite,true)')
+assert result.index('bgh_menu_update(root,p.bgh_connected') < result.index('if (false) { // BGH018: disable only controller sprite painting.') < result.index('set_widget_visible(sprite,true)')
 assert 's->bgh_connected = false;' in result and 's->bgh_connected = true;' in result
 assert 'bool bgh_strict = false' in result and '(!bgh_strict || (ok && !exception)) ? box : nullptr' in result
 assert 'another_function() {\n    if (!refresh_game_scene()) {\n    }' in result
