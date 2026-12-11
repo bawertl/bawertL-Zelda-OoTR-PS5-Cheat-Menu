@@ -1,8 +1,8 @@
-name: Zelda ELF Probe V0.1.0 (experimental)
+name: Zelda ELF Probe V0.1.1 (experimental)
 on:
   workflow_dispatch:
   push:
-    branches: [elf-probe-v0.1.0]
+    branches: [elf-probe-v0.1.1]
     paths: ['elf_probe/**', '.github/workflows/zelda-elf-probe.yml']
 permissions:
   contents: read
@@ -28,12 +28,12 @@ jobs:
         run: |
           make -C elf_probe
           cd elf_probe
-          readelf -h -l -d bawertL_Zelda_ELF_Probe_V0.1.0.elf
-          sha256sum bawertL_Zelda_ELF_Probe_V0.1.0.elf > SHA256.txt
+          readelf -h -l -d bawertL_Zelda_ELF_Probe_V0.1.1.elf
+          sha256sum bawertL_Zelda_ELF_Probe_V0.1.1.elf > SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: bawertL_Zelda_ELF_Probe_V0.1.0_TEST
+          name: bawertL_Zelda_ELF_Probe_V0.1.1_TEST
           path: |
-            elf_probe/bawertL_Zelda_ELF_Probe_V0.1.0.elf
+            elf_probe/bawertL_Zelda_ELF_Probe_V0.1.1.elf
             elf_probe/SHA256.txt
           if-no-files-found: error
