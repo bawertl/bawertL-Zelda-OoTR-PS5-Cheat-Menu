@@ -11,5 +11,25 @@ int main(void){
     assert(strcmp(image_kind(e,64),"ELF (other or unknown architecture)")==0);
     unsigned char s[]={0x4f,0x15,0x3d,0x1d};assert(strcmp(image_kind(s,4),"SELF-like magic (not decrypted)")==0);
     assert(strcmp(image_kind(s,3),"Unknown/truncated header")==0);
-    puts("12 host assertions passed (title, record bounds, file magic)");return 0;
+    assert(contains_ci("LongSHOT-Oberon","longshot"));
+    assert(!contains_ci("long","longshot"));
+    assert(contains_ci("OoTR","ootr"));
+    assert(!contains_ci("","zelda"));
+    assert(match_flags("PPSA93339","Longshot Oberon",BGH_PATH)==31u);
+    assert(match_flags((const char[10]){0},"eboot.bin",BGH_PATH)==(MATCH_PATH|MATCH_FOLDER|MATCH_EBOOT));
+    assert(match_flags("PPSA99079","eboot.bin","/data/homebrew/PPSA99079/eboot.bin")==MATCH_EBOOT);
+    assert(match_flags((const char[10]){0},"Hookshot","")==MATCH_NAME);
+    assert(match_flags((const char[10]){0},"Zelda Ocarina","")==MATCH_NAME);
+    assert(match_flags((const char[10]){0},"OoTR","")==MATCH_NAME);
+    assert(match_flags((const char[10]){0},"oberon","")==MATCH_NAME);
+    assert(match_flags((const char[10]){0},"PPSA93339","")==MATCH_FOLDER);
+    assert(match_flags((const char[10]){0},"eboot.bin","/mnt/sandbox/PPSA93339/eboot.bin")== (MATCH_FOLDER|MATCH_EBOOT));
+    assert(!strong_match(MATCH_FOLDER|MATCH_EBOOT));
+    assert(!strong_match(MATCH_NAME));
+    assert(strong_match(MATCH_TITLE));
+    assert(strong_match(MATCH_PATH));
+    assert(!match_flags((const char[10]){0},"unrelated","/data/eboot.bin.bak"));
+    assert(!strong_match(match_flags((const char[10]){0},"eboot.bin","/data/homebrew/PPSA93339/eboot.bin.bak")));
+    assert(match_flags("PPSA93339","","")==MATCH_TITLE);
+    puts("32 host assertions passed (title, record bounds, file magic, multi-criteria matching)");return 0;
 }
