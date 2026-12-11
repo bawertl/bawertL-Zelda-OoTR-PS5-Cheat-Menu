@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Apply V0.1.9 single-start diagnostics to the exact DualSense Overlay v1.0.1 source.
+"""Apply V0.2.0 single-start diagnostics to the exact DualSense Overlay v1.0.1 source.
 Retain its original loader, controller read path, system hooks and offsets.
 """
 import argparse
@@ -13,7 +13,7 @@ CONTROLLER = Path('src/ps5/commonfps_ps5_main.cpp')
 CMAKE = Path('ps5/CMakeLists.txt')
 CONTROLLER_EXPECTED = '12ca2711c66e2a358589b2e71eaea65d4d3543cf'
 CMAKE_EXPECTED = '661c0aba162e95dcd867fef17106f8ec0e807176'
-WORKER_SOURCES = {'bgh_probe.c':'main.c', 'probe_core.h':'probe_core.h', 'pad_bridge.h':'pad_bridge.h', 'probe_worker.h':'probe_worker.h'}
+WORKER_SOURCES = {'bgh_probe.c':'main.c', 'probe_core.h':'probe_core.h', 'pad_bridge.h':'pad_bridge.h', 'probe_worker.h':'probe_worker.h', 'game_read_probe.h':'game_read_probe.h'}
 
 def git_blob(data):
     return hashlib.sha1(f'blob {len(data)}\0'.encode() + data).hexdigest()
@@ -55,8 +55,8 @@ def transform(text):
     # source for provenance and the original upstream helpers. Exact source
     # hash/anchor checks in the patch driver prevent applying to other versions.
     replace('    if (p.buttons != g_last_buttons) {',
-            '    if (false) { // BGH019: disable only controller sprite painting.\n    if (p.buttons != g_last_buttons) {')
-    replace('\n}\n\nvoid application_update_hook(MonoObject* instance) {', '\n    } // BGH019 controller painting only\n}\n\nvoid application_update_hook(MonoObject* instance) {')
+            '    if (false) { // BGH020: disable only controller sprite painting.\n    if (p.buttons != g_last_buttons) {')
+    replace('\n}\n\nvoid application_update_hook(MonoObject* instance) {', '\n    } // BGH020 controller painting only\n}\n\nvoid application_update_hook(MonoObject* instance) {')
     return text
 
 def replace_once(text, old, new):

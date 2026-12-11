@@ -67,7 +67,7 @@ assert result.count('#include "menu_renderer.inc"')==1
 assert 'bgh_menu_update(root,p.bgh_connected ? 1 : 0,p.buttons);' in result
 assert 'bgh_menu_remove(root);' in result and 'bgh_menu_remove(nullptr);' in result
 assert 'false, kBaseOpacity);' in result and 'w, h, false, kSpriteOpacity);' in result
-assert result.index('bgh_menu_update(root,p.bgh_connected') < result.index('if (false) { // BGH019: disable only controller sprite painting.') < result.index('set_widget_visible(sprite,true)')
+assert result.index('bgh_menu_update(root,p.bgh_connected') < result.index('if (false) { // BGH020: disable only controller sprite painting.') < result.index('set_widget_visible(sprite,true)')
 assert 's->bgh_connected = false;' in result and 's->bgh_connected = true;' in result
 assert 'bool bgh_strict = false' in result and '(!bgh_strict || (ok && !exception)) ? box : nullptr' in result
 assert 'another_function() {\n    if (!refresh_game_scene()) {\n    }' in result
@@ -100,7 +100,7 @@ target_compile_definitions(common_fps_controller PRIVATE
 controller=mod.transform_controller(controller_fixture)
 assert controller.count('bgh_probe_claim()')==1
 assert 'extern "C" int main() {\n    if (!bgh_probe_claim()) return 1;\n    run_tracked_worker();' in controller
-assert 'id_bgh019_' not in result # upstream orphan cleanup must not remove our retained cache
+assert 'id_bgh020_' not in result # upstream orphan cleanup must not remove our retained cache
 assert controller.count('bgh_probe_start();')==1
 assert controller.count('bgh_probe_tick();')==1
 assert controller.index('bgh_probe_start();') < controller.index('for (;;)') < controller.index('bgh_probe_tick();') < controller.index('platform.sleep_ms(50);')

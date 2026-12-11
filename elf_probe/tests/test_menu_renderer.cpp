@@ -22,13 +22,13 @@ static int mock_clock(clockid_t, timespec* ts){ts->tv_sec=fake_ms/1000;ts->tv_ns
 static bool g_set_vis=true,g_set_x=true,g_set_y=true;
 static float screen_w=1920,screen_h=1080;
 static void log_line(const char*,...) {}
-static bool write_file_once(const char* path,const unsigned char* bytes,unsigned len){assert(std::strncmp(path,"/Temp/bgh019_",13)==0);assert(len>8&&bytes[0]==0x89);if(asset_fail_once){asset_fail_once=false;return false;}files++;return true;}
+static bool write_file_once(const char* path,const unsigned char* bytes,unsigned len){assert(std::strncmp(path,"/Temp/bgh020_",13)==0);assert(len>8&&bytes[0]==0x89);if(asset_fail_once){asset_fail_once=false;return false;}files++;return true;}
 static MonoObject* managed_target(std::uint32_t h){return h==1000?pinned_root:h&&h<=n_objects?&objects[h-1]:nullptr;}
 static bool remove_child(MonoObject* root,MonoObject* o){++remove_calls;assert(root&&o&&o->owner==root);if(remove_fails||(remove_fail_name&&!std::strcmp(remove_fail_name,o->name)))return false;o->owner=nullptr;o->visible=false;return true;}
 static MonoObject* find_widget(MonoObject* root,const char* name){MonoObject* found=nullptr;for(unsigned i=0;i<n_objects;i++)if(objects[i].owner==root&&!std::strcmp(objects[i].name,name)){assert(!found);found=&objects[i];}return found;}
 static float get_widget_float(MonoObject*,const char* key){return !std::strcmp(key,"Width")?screen_w:screen_h;}
 static MonoObject* create_imagebox(const char* name,float x,float y,float w,float h,const char* uri,bool strict){
-    assert(strict&&std::strncmp(uri,"file:///Temp/bgh019_",19)==0);assert(n_objects<256);if(fail_at==n_objects+1)return nullptr;
+    assert(strict&&std::strncmp(uri,"file:///Temp/bgh020_",19)==0);assert(n_objects<256);if(fail_at==n_objects+1)return nullptr;
     auto& o=objects[n_objects++];std::snprintf(o.name,sizeof o.name,"%s",name);std::snprintf(o.uri,sizeof o.uri,"%s",uri);o.x=x;o.y=y;o.w=w;o.h=h;return &o;
 }
 static void set_widget_visible(MonoObject* o,bool v){assert(o);o->visible=v;}
@@ -140,9 +140,9 @@ int main(){
     current=&root;bgh_menu_update(current,1,0);assert(visible()==0);created=n_objects;
     tap(BGH_MENU_CHORD);opened();tap(BGH_CROSS);assert_page(0);assert(n_objects==created&&present(&root)==BGH_WIDGET_COUNT);
     // Mixed cleanup: reverse order preserves surviving prefix of each group.
-    remove_fails=false;remove_fail_name="id_bgh019_p0_row";
+    remove_fails=false;remove_fail_name="id_bgh020_p0_row";
     current=&root2;bgh_menu_update(current,1,0);assert(visible()==0);
-    assert(find_widget(&root,"id_bgh019_p0_body")&&find_widget(&root,"id_bgh019_p0_row")&&!find_widget(&root,"id_bgh019_p0_blocked"));
+    assert(find_widget(&root,"id_bgh020_p0_body")&&find_widget(&root,"id_bgh020_p0_row")&&!find_widget(&root,"id_bgh020_p0_blocked"));
     current=&root;bgh_menu_update(current,1,0);tap(BGH_MENU_CHORD);opened();tap(BGH_CROSS);assert_page(0);
     send_status(0);assert(visible()==0);close(status_src);close(g_bgh_status_fd);close(dst);close(g_receiver_fd);
     puts("Mock renderer passed: hardware RemoveChild failure, 7->8 boundary, all 13 pages, 30 cycles, stable cache, LOCKED, partial create/handle/append failures, root adoption and status expiry/restart");

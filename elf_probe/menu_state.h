@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * V0.1.9: catalog preview only. All actions intentionally unavailable.
+ * V0.2.0: catalog preview only. All actions intentionally unavailable.
  */
 #ifndef BGH_MENU_STATE_H
 #define BGH_MENU_STATE_H

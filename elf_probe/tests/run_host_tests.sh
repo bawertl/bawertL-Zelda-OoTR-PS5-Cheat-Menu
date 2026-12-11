@@ -13,8 +13,12 @@ for compiler in "${CC_GCC:-gcc}" "${CC_CLANG:-clang}"; do
   if nm "$T/worker.o" | grep -Eq ' [TU] (main|nanosleep|pthread_create|fork)$'; then
     echo 'Unexpected independent entry point or blocking/thread/process dependency'; exit 1
   fi
-  echo "$compiler: integrated worker symbols checked"
-  for name in core bridge menu; do
+  nm -u "$T/worker.o" | grep -Eq " U mdbg_copyout$"
+  if nm -u "$T/worker.o" | grep -Eq " U (mdbg_copyin|mdbg_setchar|mdbg_setshort|mdbg_setint|mdbg_setlong|ptrace)$"; then
+    echo "Unexpected game write/remote-control primitive"; exit 1
+  fi
+  echo "$compiler: integrated worker symbols and read-only import checked"
+  for name in core bridge menu game_read; do
     "$compiler" -std=c11 -Wall -Wextra -Werror "tests/test_${name}.c" -o "$T/test_$name"
     "$T/test_$name"
   done

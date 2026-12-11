@@ -18,6 +18,14 @@
 #include <assert.h>
 static unsigned ticks, notices, map_calls, path_calls;
 static int scenario, map_failure, source_fd=-1;
+static unsigned guest_copy_calls,guest_copy_mode;
+int mdbg_copyout(pid_t pid,intptr_t addr,void *buf,size_t len){
+    assert(pid==1234);assert((uint64_t)addr==BGH_HOST_BASE+BGH_GAMEDATA_SLOT&&len==8);
+    guest_copy_calls++;
+    if(guest_copy_mode==1)return -1;
+    if(guest_copy_mode==2&&guest_copy_calls==2)scenario=1;
+    memset(buf,0,len);return 0;
+}
 #ifdef TEST_EMBEDDED
 static int watch_dst=-1, hide_target=0;
 #endif
@@ -38,7 +46,7 @@ int sysctl(const int *m,unsigned int len,void *out,size_t *n,const void *in,size
         assert(m[3]==1234);
         struct kinfo_vmentry v[20]={0};
         for(unsigned j=0;j<20;j++)v[j]=(struct kinfo_vmentry){.kve_structsize=sizeof v[j],.kve_start=0x1000+j*0x10000,.kve_end=0x1000+j*0x10000+(j+1)*0x100,.kve_protection=3};
-        v[19].kve_start=BGH_HOST_BASE;v[19].kve_end=BGH_GUEST_DATA+1;
+        v[19].kve_start=BGH_HOST_BASE;v[19].kve_end=BGH_GUEST_DATA+8;
         if(!out){*n=sizeof v;return 0;}
         map_calls++;assert(*n>=sizeof v+sizeof v/2);
         if(map_failure==1&&map_calls==1){errno=ENOMEM;return -1;}
@@ -98,17 +106,17 @@ static int observe(void){
     return embedded.result;
 }
 #endif
-static void reset(void){ticks=notices=map_calls=path_calls=0;}
+static void reset(void){ticks=notices=map_calls=path_calls=guest_copy_calls=0;game_read_disabled=0;game_samples=0;guest_copy_mode=0;}
 int main(void){
     source_fd=socket(AF_INET,SOCK_DGRAM,0);assert(source_fd>=0);
     struct sockaddr_in source={0};source.sin_family=AF_INET;source.sin_addr.s_addr=htonl(INADDR_LOOPBACK);source.sin_port=htons(BGH_OVERLAY_PORT);
     assert(bind(source_fd,(struct sockaddr *)&source,sizeof source)==0);
     map_failure=1;
-    assert(observe()==0);assert(ticks==2400);assert(notices==2);assert(map_calls==5);assert(path_calls>0);
-    scenario=1;reset();map_failure=0;assert(observe()==0);assert(notices==0&&map_calls==0);
-    scenario=2;reset();assert(observe()==0);assert(notices==1&&map_calls==4);
-    reset();map_failure=2;probe_maps(1234,0);assert(map_calls==3);
-    reset();map_failure=3;probe_maps(1234,0);assert(map_calls==1);
+    assert(observe()==0);assert(ticks==2400);assert(notices==2);assert(map_calls==5);assert(path_calls>0);assert(guest_copy_calls==8);
+    scenario=1;reset();map_failure=0;assert(observe()==0);assert(notices==0&&map_calls==0&&guest_copy_calls==0);
+    scenario=2;reset();assert(observe()==0);assert(notices==1&&map_calls==4&&guest_copy_calls==8);
+    reset();map_failure=2;probe_maps(1234,0,NULL);assert(map_calls==3);
+    reset();map_failure=3;probe_maps(1234,0,NULL);assert(map_calls==1);
     /* The cooperative owner may have irregular iterations, including a long
      * pause. It must not catch up with a burst of scans or restart the observer. */
     reset();scenario=0;map_failure=0;
@@ -120,6 +128,21 @@ int main(void){
     observe_step(&delayed);assert(delayed.scans==2);
     ticks=2400;observe_step(&delayed);assert(delayed.finished&&delayed.scans==2&&delayed.pad.fd==-1);
     observe_step(&delayed);assert(delayed.scans==2);
+    /* The real observer revalidates the target around a read, refuses
+     * ambiguous targets and stops all SDK reads after a backend error. */
+    reset();ticks=40;scenario=1;
+    const struct observed expected={.pid=1234,.start_sec=1,.app_id=42};
+    const struct vm_region map={.start=BGH_HOST_BASE,.end=BGH_GUEST_DATA+8,.prot=3};
+    probe_game(&expected,&map,1,2);assert(guest_copy_calls==0&&game_samples==0);
+    scenario=0;guest_copy_mode=1;
+    probe_game(&expected,&map,1,2);assert(guest_copy_calls==1&&game_read_disabled&&game_samples==1);
+    probe_game(&expected,&map,1,2);assert(guest_copy_calls==1);
+    reset();ticks=40;scenario=0;guest_copy_mode=2;
+    probe_game(&expected,&map,1,2);assert(guest_copy_calls==2&&scenario==1&&game_samples==1);
+    probe_game(&expected,&map,1,2);assert(guest_copy_calls==2);
+    reset();ticks=40;scenario=0;
+    for(unsigned i=0;i<BGH_GAME_SAMPLE_CAP+2;i++)probe_game(&expected,&map,1,2);
+    assert(game_samples==BGH_GAME_SAMPLE_CAP&&guest_copy_calls==BGH_GAME_SAMPLE_CAP*2);
     close(source_fd);
     puts("Mock scenarios passed: unique target/valid local event/one-shot, ambiguity, invalid or absent event, VM retry/malformed record");return 0;
 }
