@@ -27,7 +27,7 @@ def paint(detail=False):
     rr((38,34,132,68),16,(30,65,84,255))
     text(55,42,'bawertL',16,(119,226,250,255),True)
     text(152,36,'ZELDA  /  ELF EDITION',19,(196,210,226,255),True)
-    text(38,84,'Menu V0.1.5',36,(247,250,255,255),True)
+    text(38,84,'Menu V0.1.6',36,(247,250,255,255),True)
     rr((645,89,862,123),16,(37,44,55,255))
     text(662,98,'UI TEST - NO CHEATS',15,(173,225,238,255),True)
     if not detail:

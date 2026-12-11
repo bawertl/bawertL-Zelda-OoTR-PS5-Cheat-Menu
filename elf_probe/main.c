@@ -20,6 +20,7 @@
 #include <stddef.h>
 #include "probe_core.h"
 #include "pad_bridge.h"
+#include "probe_worker.h"
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
@@ -122,7 +123,7 @@ static int mono_ms(uint64_t *ms);
 struct pad_probe { int fd; unsigned packets, rejected, errors, combos; uint64_t since; };
 static void toast(const char *message){
     struct {char reserved[45];char message[3075];} req={0};
-    snprintf(req.message,sizeof req.message,"bawertL Zelda ELF Probe V0.1.5\n%s",message);
+    snprintf(req.message,sizeof req.message,"bawertL Zelda ELF Probe V0.1.6\n%s",message);
     int rc=sceKernelSendNotificationRequest(0,&req,sizeof req,0);
     report("NOTIFY rc=0x%x message=%s\n",(unsigned)rc,message);
 }
@@ -211,82 +212,106 @@ static int mono_ms(uint64_t *ms){
     struct timespec t;if(clock_gettime(CLOCK_MONOTONIC,&t)!=0)return -1;
     *ms=(uint64_t)t.tv_sec*1000u+(uint64_t)t.tv_nsec/1000000u;return 0;
 }
-static int observe(void){
-    struct observed *prev=calloc(MAX_PROCS,sizeof *prev),*curr=calloc(MAX_PROCS,sizeof *curr);
-    if(!prev||!curr){free(prev);free(curr);report("allocation failed\n");return 2;}
-    struct timespec begin,now;
-    if(clock_gettime(CLOCK_MONOTONIC,&begin)!=0){free(prev);free(curr);report("clock unavailable\n");return 2;}
-    size_t pn=0;unsigned scans=0,errors=0,last_beat=0,elapsed=0;
-    unsigned strong=0,weak=0;int have=0;
-    struct pad_probe pad={.fd=-1};
-    struct observed selected={0};int selected_valid=0,announced=0;
-    unsigned map_attempts=0,next_map=0,last_candidates=0,ever_unique=0;
-    unsigned candidate_count=0;
-    uint64_t scan_ms_total=0,scan_ms_max=0;unsigned timed_scans=0;
-    static const unsigned map_offsets[]={0,15,45,90};
-    unsigned target_since=0;
+/* Cooperative observation. All functions are called sequentially by the
+ * existing overlay controller's main loop. No second thread/process or
+ * additional system hook; the diagnostic expires, not the resident overlay.
+ */
+struct probe_observer {
+    struct observed *prev,*curr;
+    uint64_t start_ms,last_scan_ms;
+    size_t pn;
+    unsigned scans,errors,last_beat,strong,weak;
+    int have,finished,result,started;
+    struct pad_probe pad;
+    struct observed selected;
+    int selected_valid,announced;
+    unsigned map_attempts,next_map,last_candidates,ever_unique,candidate_count;
+    uint64_t scan_ms_total,scan_ms_max;
+    unsigned timed_scans,target_since;
+};
+static int observe_init(struct probe_observer *s){
+    memset(s,0,sizeof *s);s->pad.fd=-1;
+    s->prev=calloc(MAX_PROCS,sizeof *s->prev);s->curr=calloc(MAX_PROCS,sizeof *s->curr);
+    if(!s->prev||!s->curr){free(s->prev);free(s->curr);s->prev=s->curr=NULL;report("allocation failed\n");s->finished=1;s->result=2;return 2;}
+    if(mono_ms(&s->start_ms)!=0){free(s->prev);free(s->curr);s->prev=s->curr=NULL;report("clock unavailable\n");s->finished=1;s->result=2;return 2;}
+    s->last_scan_ms=s->start_ms;
     report("Flags: TITLE(full or numeric)=0x1 EXACT_PATH=0x2 FOLDER=0x4 NAME=0x8 EBOOT=0x10. Strong clues are not verified identity.\n");
-    report("BEGIN observation: up to 120 seconds; start Zelda now; no activation\n");
+    report("BEGIN observation: up to 120 seconds; start Zelda now; cooperative diagnostic only\n");
     report("PATH policy: candidates only; path_errno=-1 means not queried\n");
-    for(unsigned attempt=0;attempt<=WINDOW_SECONDS;attempt++){
-        if(clock_gettime(CLOCK_MONOTONIC,&now)!=0){errors++;break;}
-        int64_t sec=(int64_t)now.tv_sec-(int64_t)begin.tv_sec;
-        if(now.tv_nsec<begin.tv_nsec)sec--;
-        elapsed=sec<0?0u:(unsigned)sec;
-        if(elapsed>WINDOW_SECONDS)break;
-        size_t cn=0;
-        uint64_t scan_start=0,scan_end=0;int ts=mono_ms(&scan_start);
-        int snap_rc=snapshot(curr,&cn);int te=mono_ms(&scan_end);
-        int timing_ok=ts==0&&te==0&&scan_end>=scan_start;
-        if(timing_ok){uint64_t dt=scan_end-scan_start;scan_ms_total+=dt;timed_scans++;if(dt>scan_ms_max)scan_ms_max=dt;}
-        if(snap_rc==0){
-            unsigned app_ok=0,path_ok=0;strong=0;weak=0;candidate_count=0;
-            const struct observed *candidate=NULL;
-            for(size_t i=0;i<cn;i++){
-                const struct observed *o=&curr[i],*old=lookup(prev,pn,o);
-                if(o->app_rc==0)app_ok++;
-                if(o->pid!=getpid()&&target_candidate(o->title,o->cmd,o->app_rc,o->app_id)){candidate=o;candidate_count++;}
-                if(o->path[0]&&o->path_errno==0)path_ok++;
-                if(strong_match(o->flags))strong++;else if(o->flags)weak++;
-                if(!old)log_proc(have?"NEW":"BASE",elapsed,o);
-                else if(changed(old,o))log_proc("CHANGE",elapsed,o);
-            }
-            for(size_t i=0;i<pn;i++)if(!lookup(curr,cn,&prev[i]))log_proc("GONE",elapsed,&prev[i]);
-            if(!have||elapsed>=last_beat+10||elapsed>=WINDOW_SECONDS){
-                report("SCAN t=%us processes=%zu app_ok=%u path_ok=%u strong=%u weak=%u snapshot_ms=%" PRIu64 " timing_valid=%d\n",elapsed,cn,app_ok,path_ok,strong,weak,timing_ok?scan_end-scan_start:0,timing_ok);last_beat=elapsed;
-            }
-            if(candidate_count!=last_candidates){report("CANDIDATES t=%us count=%u\n",elapsed,candidate_count);last_candidates=candidate_count;}
-            if(candidate_count==1){
-                if(!selected_valid||!same_identity(&selected,candidate)){
-                    pad_release(&pad);selected=*candidate;selected_valid=1;map_attempts=0;next_map=elapsed;target_since=elapsed;
-                    ever_unique++;
-                    report("TARGET UNIQUE t=%us pid=%d title=%s cmd=%s; metadata only\n",elapsed,(int)selected.pid,selected.title,selected.cmd);
-                    if(!announced){announced=1;toast("Zelda process detected. Diagnostic only; no cheats active.");}
-                }
-                if(map_attempts<sizeof map_offsets/sizeof map_offsets[0]&&elapsed>=next_map){
-                    probe_maps(selected.pid,elapsed);map_attempts++;
-                    if(map_attempts<sizeof map_offsets/sizeof map_offsets[0])next_map=target_since+map_offsets[map_attempts];
-                }
-                pad_open(&pad,elapsed);
-            }else if(selected_valid){selected_valid=0;pad_release(&pad);report("TARGET LOST OR AMBIGUOUS t=%us; pad paused\n",elapsed);}
-            struct observed *tmp=prev;prev=curr;curr=tmp;pn=cn;have=1;scans++;
-        }else{errors++;selected_valid=0;pad_release(&pad);report("SCAN t=%us failed; retaining prior snapshot, pad paused\n",elapsed);}
-        if(elapsed>=WINDOW_SECONDS||attempt==WINDOW_SECONDS)break;
-        /* Poll at about 20 Hz between process scans, bounded by the observation window. */
-        for(unsigned j=0;j<20;j++){
-            if(clock_gettime(CLOCK_MONOTONIC,&now)!=0)break;
-            int64_t tick=(int64_t)now.tv_sec-(int64_t)begin.tv_sec-(now.tv_nsec<begin.tv_nsec);
-            if(tick>=(int64_t)WINDOW_SECONDS)break;
-            if(selected_valid)pad_tick(&pad,tick<0?0u:(unsigned)tick);
-            struct timespec delay={0,50000000};nanosleep(&delay,NULL);
-        }
-    }
-    pad_release(&pad);
-    report("TIMING snapshot_samples=%u total_ms=%" PRIu64 " max_ms=%" PRIu64 " mean_ms=%.2f; excludes VM and pad calls\n",timed_scans,scan_ms_total,scan_ms_max,timed_scans?(double)scan_ms_total/timed_scans:0.0);
-    report("SUMMARY unique_observations=%u last_candidates=%u bridge_packets=%u bridge_errors=%u bridge_rejected=%u combos=%u\n",ever_unique,candidate_count,pad.packets,pad.errors,pad.rejected,pad.combos);
-    report("END observation t=%us scans=%u errors=%u last_strong=%u last_weak=%u; %s; no target modified or activated\n",elapsed,scans,errors,strong,weak,have?"metadata only":"no successful snapshot");
-    free(prev);free(curr);return have?0:2;
+    return 0;
 }
+static void observe_finish(struct probe_observer *s,unsigned elapsed){
+    if(s->finished)return;
+    pad_release(&s->pad);
+    report("TIMING snapshot_samples=%u total_ms=%" PRIu64 " max_ms=%" PRIu64 " mean_ms=%.2f; excludes VM and pad calls\n",s->timed_scans,s->scan_ms_total,s->scan_ms_max,s->timed_scans?(double)s->scan_ms_total/s->timed_scans:0.0);
+    report("SUMMARY unique_observations=%u last_candidates=%u bridge_packets=%u bridge_errors=%u bridge_rejected=%u combos=%u\n",s->ever_unique,s->candidate_count,s->pad.packets,s->pad.errors,s->pad.rejected,s->pad.combos);
+    report("END observation t=%us scans=%u errors=%u last_strong=%u last_weak=%u; %s; no target modified or activated; overlay remains resident\n",elapsed,s->scans,s->errors,s->strong,s->weak,s->have?"metadata only":"no successful snapshot");
+    free(s->prev);free(s->curr);s->prev=s->curr=NULL;s->result=s->have?0:2;s->finished=1;
+}
+static void observe_scan(struct probe_observer *s,unsigned elapsed){
+    static const unsigned map_offsets[]={0,15,45,90};
+    size_t cn=0;
+    uint64_t scan_start=0,scan_end=0;int ts=mono_ms(&scan_start);
+    int snap_rc=snapshot(s->curr,&cn);int te=mono_ms(&scan_end);
+    int timing_ok=ts==0&&te==0&&scan_end>=scan_start;
+    if(timing_ok){uint64_t dt=scan_end-scan_start;s->scan_ms_total+=dt;s->timed_scans++;if(dt>s->scan_ms_max)s->scan_ms_max=dt;}
+    if(snap_rc==0){
+        unsigned app_ok=0,path_ok=0;s->strong=0;s->weak=0;s->candidate_count=0;
+        const struct observed *candidate=NULL;
+        for(size_t i=0;i<cn;i++){
+            const struct observed *o=&s->curr[i],*old=lookup(s->prev,s->pn,o);
+            if(o->app_rc==0)app_ok++;
+            if(o->pid!=getpid()&&target_candidate(o->title,o->cmd,o->app_rc,o->app_id)){candidate=o;s->candidate_count++;}
+            if(o->path[0]&&o->path_errno==0)path_ok++;
+            if(strong_match(o->flags))s->strong++;else if(o->flags)s->weak++;
+            if(!old)log_proc(s->have?"NEW":"BASE",elapsed,o);
+            else if(changed(old,o))log_proc("CHANGE",elapsed,o);
+        }
+        for(size_t i=0;i<s->pn;i++)if(!lookup(s->curr,cn,&s->prev[i]))log_proc("GONE",elapsed,&s->prev[i]);
+        if(!s->have||elapsed>=s->last_beat+10||elapsed>=WINDOW_SECONDS){
+            report("SCAN t=%us processes=%zu app_ok=%u path_ok=%u strong=%u weak=%u snapshot_ms=%" PRIu64 " timing_valid=%d\n",elapsed,cn,app_ok,path_ok,s->strong,s->weak,timing_ok?scan_end-scan_start:0,timing_ok);s->last_beat=elapsed;
+        }
+        if(s->candidate_count!=s->last_candidates){report("CANDIDATES t=%us count=%u\n",elapsed,s->candidate_count);s->last_candidates=s->candidate_count;}
+        if(s->candidate_count==1){
+            if(!s->selected_valid||!same_identity(&s->selected,candidate)){
+                pad_release(&s->pad);s->selected=*candidate;s->selected_valid=1;s->map_attempts=0;s->next_map=elapsed;s->target_since=elapsed;
+                s->ever_unique++;
+                report("TARGET UNIQUE t=%us pid=%d title=%s cmd=%s; metadata only\n",elapsed,(int)s->selected.pid,s->selected.title,s->selected.cmd);
+                if(!s->announced){s->announced=1;toast("Zelda process detected. Diagnostic only; no cheats active.");}
+            }
+            if(s->map_attempts<sizeof map_offsets/sizeof map_offsets[0]&&elapsed>=s->next_map){
+                probe_maps(s->selected.pid,elapsed);s->map_attempts++;
+                if(s->map_attempts<sizeof map_offsets/sizeof map_offsets[0])s->next_map=s->target_since+map_offsets[s->map_attempts];
+            }
+            pad_open(&s->pad,elapsed);
+        }else if(s->selected_valid){s->selected_valid=0;pad_release(&s->pad);report("TARGET LOST OR AMBIGUOUS t=%us; pad paused\n",elapsed);}
+        struct observed *tmp=s->prev;s->prev=s->curr;s->curr=tmp;s->pn=cn;s->have=1;s->scans++;
+    }else{s->errors++;s->selected_valid=0;pad_release(&s->pad);report("SCAN t=%us failed; retaining prior snapshot, pad paused\n",elapsed);}
+}
+static void observe_step(struct probe_observer *s){
+    if(s->finished)return;
+    uint64_t now;
+    if(mono_ms(&now)!=0||now<s->start_ms||now<s->last_scan_ms){s->errors++;observe_finish(s,0);return;}
+    uint64_t elapsed_ms=now-s->start_ms;
+    unsigned elapsed=elapsed_ms/1000u>=WINDOW_SECONDS?WINDOW_SECONDS:(unsigned)(elapsed_ms/1000u);
+    if(elapsed_ms>=WINDOW_SECONDS*UINT64_C(1000)){observe_finish(s,elapsed);return;}
+    if(!s->started||now-s->last_scan_ms>=1000u){
+        s->started=1;s->last_scan_ms=now;observe_scan(s,elapsed);
+    }
+    if(s->selected_valid)pad_tick(&s->pad,elapsed);
+}
+#ifndef BGH_EMBEDDED_PROBE
+/* Standalone host/diagnostic harness uses the exact same cooperative step. */
+static int observe(void){
+    struct probe_observer s;
+    if(observe_init(&s)!=0)return s.result;
+    while(!s.finished){
+        observe_step(&s);
+        if(!s.finished){struct timespec delay={0,50000000};nanosleep(&delay,NULL);}
+    }
+    return s.result;
+}
+#endif
 static void probe_image(void){
     const char *path=BGH_PATH;
     struct stat s;
@@ -300,15 +325,36 @@ static void probe_image(void){
     report("eboot path=%s\nsize=%" PRIdMAX " bytes; header=%s\n",path,(intmax_t)s.st_size,image_kind(h,n));
     report("File inspection does not establish running image identity or guest build ID.\n");
 }
-int main(void){
+static void open_probe_log(void){
     char path[]="/data/bawertL_Zelda_ELF_Probe_XXXXXX";
     int fd=mkstemp(path);
     if(fd>=0){logfile=fdopen(fd,"w");if(!logfile)close(fd);}
     report("bawertL Zelda ELF Probe v%s\n",BGH_PROBE_VERSION);
     if(logfile)report("log=%s\n",path);else report("log unavailable; stdout only\n");
-    report("Diagnostic only: process and VM metadata, local menu-open event receiver, notifications; this receiver does not inject, read game memory contents, modify saves or eboot. Modified companion overlay retains its upstream system UI hooks.\n");
+    report("Diagnostic only: process and VM metadata, local menu-open event receiver, notifications; no game memory contents access, save or eboot modification. Existing overlay system UI hooks unchanged.\n");
     probe_image();
+}
+static void close_probe_log(void){if(logfile){fclose(logfile);logfile=NULL;}}
+#ifdef BGH_EMBEDDED_PROBE
+static struct probe_observer embedded;
+static int worker_started;
+void bgh_probe_start(void){
+    if(worker_started)return;
+    worker_started=1;
+    open_probe_log();
+    report("SINGLE ELF: observer and overlay controller share existing main loop; no new thread or process\n");
+    if(observe_init(&embedded)!=0)close_probe_log();
+}
+void bgh_probe_tick(void){
+    if(!worker_started||embedded.finished)return;
+    observe_step(&embedded);
+    if(embedded.finished)close_probe_log();
+}
+#else
+int main(void){
+    open_probe_log();
     int result=observe();
-    if(logfile)fclose(logfile);
+    close_probe_log();
     return result;
 }
+#endif

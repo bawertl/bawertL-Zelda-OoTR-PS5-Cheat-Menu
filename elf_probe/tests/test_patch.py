@@ -65,6 +65,56 @@ with tempfile.TemporaryDirectory() as td:
     proc=subprocess.run(['python3',str(root/'patch_overlay.py'),td],capture_output=True,text=True)
     assert proc.returncode!=0 and 'Refusing patch' in proc.stderr and p.read_text()==fixture
     for name in mod.ADDED:assert not p.with_name(name).exists()
+controller_fixture = '''#include "state_sender.hpp"
+void run() {
+    const common_fps::OverlayConfig overlay_config{};
+    for (;;) {
+        platform.sleep_ms(50);
+    }
+}
+'''
+cmake_fixture = '''target_sources(common_fps_controller PRIVATE
+    "old.cpp"
+)
+target_compile_definitions(common_fps_controller PRIVATE
+    OLD=1
+)
+'''
+controller=mod.transform_controller(controller_fixture)
+assert controller.count('bgh_probe_start();')==1
+assert controller.count('bgh_probe_tick();')==1
+assert controller.index('bgh_probe_start();') < controller.index('for (;;)') < controller.index('bgh_probe_tick();') < controller.index('platform.sleep_ms(50);')
+cmake=mod.transform_cmake(cmake_fixture)
+assert cmake.count('bgh_probe.c')==1 and cmake.count('BGH_EMBEDDED_PROBE=1')==1
+for fn, data in [(mod.transform_controller,controller_fixture),(mod.transform_cmake,cmake_fixture)]:
+    try:fn(data+data)
+    except ValueError:pass
+    else:raise AssertionError('duplicate integration anchor accepted')
+# Full patch driver exercised against exact fixture hashes, including refusal
+# before writing on controller/CMake drift or existing destination files.
+with tempfile.TemporaryDirectory() as td:
+    upstream=pathlib.Path(td)
+    originals={mod.REL:fixture,mod.CONTROLLER:controller_fixture,mod.CMAKE:cmake_fixture}
+    for rel,data in originals.items():
+        dest=upstream/rel;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_text(data)
+    mod.EXPECTED=mod.git_blob(fixture.encode())
+    mod.CONTROLLER_EXPECTED=mod.git_blob(controller_fixture.encode())
+    mod.CMAKE_EXPECTED=mod.git_blob(cmake_fixture.encode())
+    import sys
+    sys.argv=['patch_overlay.py',td]
+    (upstream/mod.CMAKE).write_text('drift')
+    try:mod.main()
+    except SystemExit:pass
+    else:raise AssertionError('CMake drift accepted')
+    assert (upstream/mod.REL).read_text()==fixture and (upstream/mod.CONTROLLER).read_text()==controller_fixture
+    (upstream/mod.CMAKE).write_text(cmake_fixture)
+    mod.main()
+    assert (upstream/mod.CONTROLLER).read_text()==controller
+    assert (upstream/mod.CMAKE).read_text()==cmake
+    assert (upstream/mod.CONTROLLER.parent/'bgh_probe.c').read_bytes()==(root/'main.c').read_bytes()
+    try:mod.main()
+    except SystemExit:pass
+    else:raise AssertionError('repatch accepted')
 # Validate the actual build-input PNG data (not just filenames).
 header=(root/'menu_assets.h').read_text()
 for name,w,h in [('base',900,600),('selection',400,96),('detail',900,600)]:

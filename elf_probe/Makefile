@@ -1,12 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
-ifndef PS5_PAYLOAD_SDK
-$(error PS5_PAYLOAD_SDK is undefined)
-endif
-include $(PS5_PAYLOAD_SDK)/toolchain/prospero.mk
-ELF := bawertL_Zelda_ELF_Probe_V0.1.5.elf
-.PHONY: all clean
-all: $(ELF)
-$(ELF): main.c probe_core.h pad_bridge.h
-	$(CC) -Wall -Wextra -Werror -O2 -o $@ main.c -lSceNet
-clean:
-	rm -f $(ELF)
+.PHONY: all test
+all:
+	@echo 'V0.1.6 uses the combined upstream CMake build; run GitHub Actions (see README.md).'
+	@echo 'No standalone receiver ELF is produced by this Makefile.'
+test:
+	bash tests/run_host_tests.sh

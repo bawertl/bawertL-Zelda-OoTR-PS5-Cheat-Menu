@@ -15,5 +15,6 @@ int main(void){
     assert(!bgh_event_valid(b,17,10001,0));assert(!bgh_event_valid(b,16,9999,0));
     assert(!bgh_event_valid(b,16,11501,0));assert(!bgh_event_valid(b,16,10001,10001));
     memcpy(b,"BGH014C1",8);assert(!bgh_event_valid(b,16,10001,0));
+    memcpy(b,"BGH015C1",8);assert(!bgh_event_valid(b,16,10001,0));
     puts("RIGHT+R3 chord, old-chord isolation, release, disconnect, packet shape, timestamp and rejection tests passed");return 0;
 }

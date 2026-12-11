@@ -1,12 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * bawertL V0.1.5: diagnostic overlay on the existing PUI ImageBox path.
+ * bawertL V0.1.6: diagnostic overlay on the existing PUI ImageBox path.
  * This file is included only by the upstream renderer, inside its namespace.
  * No additional hooks, input capture, game addresses or game writes.
  */
 struct bgh_menu_state g_bgh_menu{};
 std::uint32_t g_bgh_handles[3]{};
 float g_bgh_x=0.0f,g_bgh_y=0.0f,g_bgh_scale=1.0f;
-constexpr const char* bgh_menu_ids[]={"id_bgh015_base","id_bgh015_selection","id_bgh015_detail"};
+constexpr const char* bgh_menu_ids[]={"id_bgh016_base","id_bgh016_selection","id_bgh016_detail"};
 constexpr const char* bgh_menu_files[]={"base.png","selection.png","detail.png"};
 
 void bgh_menu_remove(MonoObject* root) {
@@ -22,16 +22,16 @@ bool bgh_menu_assets_ready() {
     // use /data (upstream warns of a hang) or enlarge the tiny /system_tmp.
     if (!g_asset_dir || (std::strcmp(g_asset_dir,"/Temp")!=0 &&
                          std::strcmp(g_asset_dir,"/download")!=0)) {
-        log_line("BGH015 menu assets unavailable: no suitable upstream asset directory");
+        log_line("BGH016 menu assets unavailable: no suitable upstream asset directory");
         return false;
     }
     const unsigned char* data[]={bgh_png_base,bgh_png_selection,bgh_png_detail};
     const unsigned sizes[]={sizeof bgh_png_base,sizeof bgh_png_selection,sizeof bgh_png_detail};
     for (unsigned i=0;i<3;i++) {
         char path[192];
-        std::snprintf(path,sizeof path,"%s/bgh015_%s",g_asset_dir,bgh_menu_files[i]);
+        std::snprintf(path,sizeof path,"%s/bgh016_%s",g_asset_dir,bgh_menu_files[i]);
         if (!write_file_once(path,data[i],sizes[i])) {
-            log_line("BGH015 menu asset write failed index=%u",i);
+            log_line("BGH016 menu asset write failed index=%u",i);
             return false;
         }
     }
@@ -54,7 +54,7 @@ bool bgh_menu_create(MonoObject* root) {
     float w=get_widget_float(root,"Width"),h=get_widget_float(root,"Height");
     // NaN and invalid/unreasonable scene sizes fail closed.
     if (!(w>=640.0f && w<=8192.0f && h>=360.0f && h<=8192.0f)) {
-        log_line("BGH015 invalid scene size %.0fx%.0f",w,h);
+        log_line("BGH016 invalid scene size %.0fx%.0f",w,h);
         return false;
     }
     float sx=w*0.72f/BGH_MENU_W,sy=h*0.82f/BGH_MENU_H;
@@ -63,7 +63,7 @@ bool bgh_menu_create(MonoObject* root) {
     g_bgh_y=(h-BGH_MENU_H*g_bgh_scale)*0.5f;
     for (unsigned i=0;i<3;i++) {
         char uri[192];
-        std::snprintf(uri,sizeof uri,"file://%s/bgh015_%s",g_asset_dir,bgh_menu_files[i]);
+        std::snprintf(uri,sizeof uri,"file://%s/bgh016_%s",g_asset_dir,bgh_menu_files[i]);
         const bool sel=i==1;
         float x=g_bgh_x+(sel?BGH_CARD_X*g_bgh_scale:0.0f);
         float y=g_bgh_y+(sel?BGH_CARD_Y*g_bgh_scale:0.0f);
@@ -77,7 +77,7 @@ bool bgh_menu_create(MonoObject* root) {
             remove_child(root,box);bgh_menu_remove(root);return false;
         }
     }
-    log_line("BGH015 menu widgets created: scene %.0fx%.0f scale=%.2f",w,h,g_bgh_scale);
+    log_line("BGH016 menu widgets created: scene %.0fx%.0f scale=%.2f",w,h,g_bgh_scale);
     return true;
 }
 
@@ -118,11 +118,11 @@ void bgh_menu_update(MonoObject* root,int connected,std::uint32_t buttons) {
     const auto action=bgh_menu_step(&g_bgh_menu,connected,buttons);
     if (action==BGH_NONE) return;
     if ((action==BGH_OPEN && !bgh_menu_create(root)) || !bgh_menu_show()) {
-        log_line("BGH015 menu widget setup/show failed; closing diagnostic UI");
+        log_line("BGH016 menu widget setup/show failed; closing diagnostic UI");
         bgh_menu_remove(root);
         return;
     }
-    log_line("BGH015 menu action=%u selected=%u visible=%u detail=%u",
+    log_line("BGH016 menu action=%u selected=%u visible=%u detail=%u",
              static_cast<unsigned>(action),g_bgh_menu.selected,g_bgh_menu.visible,g_bgh_menu.detail);
     if (action==BGH_OPEN) bgh_forward_open();
 }

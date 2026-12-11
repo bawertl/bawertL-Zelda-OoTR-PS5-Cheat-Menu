@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Apply V0.1.5 diagnostic UI to the exact DualSense Overlay v1.0.1 source.
+"""Apply V0.1.6 single-start diagnostics to the exact DualSense Overlay v1.0.1 source.
 Retain its original loader, controller read path, system hooks and offsets.
 """
 import argparse
@@ -9,6 +9,11 @@ from pathlib import Path
 REL = Path('src/ps5/shellui_payload/commonfps_shellui.cpp')
 EXPECTED = '33062f4ae5617ab856aa8edaae4ee6c37562451c'
 ADDED = ('pad_bridge.h', 'menu_state.h', 'menu_assets.h', 'menu_renderer.inc')
+CONTROLLER = Path('src/ps5/commonfps_ps5_main.cpp')
+CMAKE = Path('ps5/CMakeLists.txt')
+CONTROLLER_EXPECTED = '12ca2711c66e2a358589b2e71eaea65d4d3543cf'
+CMAKE_EXPECTED = '661c0aba162e95dcd867fef17106f8ec0e807176'
+WORKER_SOURCES = {'bgh_probe.c':'main.c', 'probe_core.h':'probe_core.h', 'pad_bridge.h':'pad_bridge.h', 'probe_worker.h':'probe_worker.h'}
 
 def git_blob(data):
     return hashlib.sha1(f'blob {len(data)}\0'.encode() + data).hexdigest()
@@ -24,7 +29,7 @@ def transform(text):
     replace('    s->valid = false;\n', '    s->valid = false;\n    s->bgh_connected = false;\n')
     replace('    s->buttons = buttons;\n', '    s->bgh_connected = true;\n    s->buttons = buttons;\n')
     replace('void release_all_sprite_handles(MonoObject* root) {\n', 'void bgh_menu_remove(MonoObject* root);\n\nvoid release_all_sprite_handles(MonoObject* root) {\n    bgh_menu_remove(root);\n')
-    replace('        "id_pad_touch",\n', '        "id_pad_touch",\n        "id_bgh015_base",\n        "id_bgh015_selection",\n        "id_bgh015_detail",\n')
+    replace('        "id_pad_touch",\n', '        "id_pad_touch",\n        "id_bgh016_base",\n        "id_bgh016_selection",\n        "id_bgh016_detail",\n')
     # Strict return is opt-in only for our three new sprites. Original calls
     # retain the upstream default behavior.
     replace('    const char* uri) {\n\n    MonoClass* klass = mono_class_from_name_(\n        g_pui_image,\n        "Sce.PlayStation.PUI.UI2",\n        "ImageBox");', '    const char* uri, bool bgh_strict = false) {\n\n    MonoClass* klass = mono_class_from_name_(\n        g_pui_image,\n        "Sce.PlayStation.PUI.UI2",\n        "ImageBox");')
@@ -39,18 +44,35 @@ def transform(text):
 ''')
     return text
 
+def replace_once(text, old, new):
+    if text.count(old) != 1:
+        raise ValueError(f'Unexpected integration anchor count for {old!r}')
+    return text.replace(old, new, 1)
+
+def transform_controller(text):
+    text=replace_once(text, '#include "state_sender.hpp"', '#include "state_sender.hpp"\n#include "probe_worker.h"')
+    text=replace_once(text, '    const common_fps::OverlayConfig overlay_config{};', '    const common_fps::OverlayConfig overlay_config{};\n    bgh_probe_start();')
+    return replace_once(text, '        platform.sleep_ms(50);', '        bgh_probe_tick();\n        platform.sleep_ms(50);')
+
+def transform_cmake(text):
+    text=replace_once(text, 'target_sources(common_fps_controller PRIVATE\n', 'target_sources(common_fps_controller PRIVATE\n    "${ROOT}/src/ps5/bgh_probe.c"\n')
+    return replace_once(text, 'target_compile_definitions(common_fps_controller PRIVATE\n', 'target_compile_definitions(common_fps_controller PRIVATE\n    BGH_EMBEDDED_PROBE=1\n')
+
 def main():
     p=argparse.ArgumentParser();p.add_argument('upstream',type=Path);args=p.parse_args()
-    target=args.upstream/REL
-    raw=target.read_bytes()
-    if git_blob(raw)!=EXPECTED:
-        raise SystemExit('Refusing patch: upstream renderer blob differs from tested v1.0.1 source')
-    result=transform(raw.decode('utf-8'))
-    sources={name:Path(__file__).with_name(name).read_bytes() for name in ADDED}
-    if any(target.with_name(name).exists() for name in ADDED):
+    root=args.upstream
+    # Verify all three blobs and transformations before writing any file.
+    edits={}
+    for rel,expected,fn in [(REL,EXPECTED,transform),(CONTROLLER,CONTROLLER_EXPECTED,transform_controller),(CMAKE,CMAKE_EXPECTED,transform_cmake)]:
+        target=root/rel;raw=target.read_bytes()
+        if git_blob(raw)!=expected:
+            raise SystemExit(f'Refusing patch: upstream blob differs from tested v1.0.1 source: {rel}')
+        edits[target]=fn(raw.decode('utf-8')).encode('utf-8')
+    sources={root/REL.parent/name:Path(__file__).with_name(name).read_bytes() for name in ADDED}
+    sources.update({root/CONTROLLER.parent/dst:Path(__file__).with_name(src).read_bytes() for dst,src in WORKER_SOURCES.items()})
+    if any(path.exists() for path in sources):
         raise SystemExit('Refusing patch: diagnostic source already exists')
-    target.write_bytes(result.encode('utf-8'))
-    for name,data in sources.items():target.with_name(name).write_bytes(data)
-    print('Applied bounded diagnostic UI extension to verified upstream source')
+    for path,data in {**edits,**sources}.items():path.write_bytes(data)
+    print('Applied diagnostic UI and cooperative observer to verified upstream source')
 
 if __name__=='__main__':main()

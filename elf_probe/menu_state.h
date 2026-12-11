@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * bawertL V0.1.5. Pure UI diagnostic state, independent of game memory.
+ * bawertL V0.1.6. Pure UI diagnostic state, independent of game memory.
  * Button masks checked against DualSense Overlay v1.0.1 pad_assets_640.c.
  */
 #ifndef BGH_MENU_STATE_H

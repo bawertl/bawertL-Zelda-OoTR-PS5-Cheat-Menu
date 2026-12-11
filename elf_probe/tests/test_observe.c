@@ -2,11 +2,17 @@
  * Host-only simulation; fake headers are not the PS5 ABI and are never used
  * in the payload build. Tests control flow and bounds, not PS5 compatibility.
  */
+#ifdef TEST_EMBEDDED
+#define BGH_EMBEDDED_PROBE 1
+#define mkstemp fake_mkstemp
+#else
 #define main probe_main
+#endif
 #define clock_gettime fake_clock
 #define nanosleep fake_nanosleep
 #include "../main.c"
 #undef main
+#undef mkstemp
 #undef clock_gettime
 #undef nanosleep
 #include <assert.h>
@@ -42,6 +48,30 @@ int sysctl(const int *m,unsigned int len,void *out,size_t *n,const void *in,size
     records[1]=records[0];records[1].ki_pid=1234;records[1].ki_start.tv_sec=1;records[2]=records[1];if(scenario==1)records[2].ki_pid=1235;
     size_t bytes=count*sizeof records[0];if(!out){*n=bytes;return 0;}assert(*n>=bytes);memcpy(out,records,bytes);*n=bytes;return 0;
 }
+#ifdef TEST_EMBEDDED
+/* Never create a host /data file. Use the actual integrated API, with the
+ * same fake clock/process fixtures as the standalone diagnostic tests. */
+int fake_mkstemp(char *path){(void)path;errno=EACCES;return -1;}
+static int observe(void){
+    worker_started=0;
+    bgh_probe_tick(); /* before start: no-op */
+    assert(ticks==0);
+    bgh_probe_start();
+    struct observed *initial=embedded.prev;
+    bgh_probe_start(); /* idempotent */
+    assert(embedded.prev==initial);
+    while(!embedded.finished){
+        unsigned before=ticks;
+        bgh_probe_tick();
+        assert(ticks==before); /* tick never sleeps or loops the owner */
+        if(!embedded.finished)fake_nanosleep(NULL,NULL);
+    }
+    assert(embedded.pad.fd==-1&&embedded.prev==NULL&&embedded.curr==NULL&&logfile==NULL);
+    unsigned scans=embedded.scans;
+    bgh_probe_tick();bgh_probe_start();assert(embedded.scans==scans&&embedded.finished);
+    return embedded.result;
+}
+#endif
 static void reset(void){ticks=notices=map_calls=path_calls=0;}
 int main(void){
     source_fd=socket(AF_INET,SOCK_DGRAM,0);assert(source_fd>=0);
@@ -53,6 +83,17 @@ int main(void){
     scenario=2;reset();assert(observe()==0);assert(notices==1&&map_calls==4);
     reset();map_failure=2;probe_maps(1234,0);assert(map_calls==3);
     reset();map_failure=3;probe_maps(1234,0);assert(map_calls==1);
+    /* The cooperative owner may have irregular iterations, including a long
+     * pause. It must not catch up with a burst of scans or restart the observer. */
+    reset();scenario=0;map_failure=0;
+    struct probe_observer delayed;
+    assert(observe_init(&delayed)==0);
+    observe_step(&delayed);assert(delayed.scans==1);
+    ticks=10;observe_step(&delayed);assert(delayed.scans==1);
+    ticks=200;observe_step(&delayed);assert(delayed.scans==2);
+    observe_step(&delayed);assert(delayed.scans==2);
+    ticks=2400;observe_step(&delayed);assert(delayed.finished&&delayed.scans==2&&delayed.pad.fd==-1);
+    observe_step(&delayed);assert(delayed.scans==2);
     close(source_fd);
     puts("Mock scenarios passed: unique target/valid local event/one-shot, ambiguity, invalid or absent event, VM retry/malformed record");return 0;
 }
