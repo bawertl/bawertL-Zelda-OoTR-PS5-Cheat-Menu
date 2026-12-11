@@ -38,5 +38,15 @@ int main(void){
     assert(range_contains(100,200,100));assert(!range_contains(100,200,200));assert(!range_contains(200,100,150));
     struct combo_state c={0};assert(!combo_update(&c,1,0x24));assert(!combo_update(&c,1,0));assert(!combo_update(&c,1,4));assert(combo_update(&c,1,0x24));assert(!combo_update(&c,1,0x24));assert(!combo_update(&c,1,0));assert(!combo_update(&c,1,0x24));
     struct combo_state d={0};assert(!combo_update(&d,1,0));assert(!combo_update(&d,0,0));assert(!combo_update(&d,1,0x24));assert(!combo_update(&d,1,0));assert(combo_update(&d,1,0x24));
+    assert(BGH_HOST_BASE==UINT64_C(0x1000000000));
+    assert(BGH_GUEST_IMAGE==UINT64_C(0x1080000000));
+    assert(BGH_GUEST_DATA==UINT64_C(0x1084c9e898));
+    assert(vm_capacity(100)==150);assert(vm_capacity(0)==0);
+    assert(vm_capacity(BGH_VM_CAP)==BGH_VM_CAP);assert(vm_capacity(BGH_VM_CAP+1)==0);
+    struct vm_region top[BGH_VM_TOP];size_t n=0;
+    for(unsigned j=1;j<=20;j++)vm_top_insert(top,&n,(struct vm_region){.start=100,.end=100+j});
+    assert(n==15);for(size_t j=0;j<n;j++)assert(top[j].end-top[j].start==20-j);
+    vm_top_insert(top,&n,(struct vm_region){.start=500,.end=10});assert(n==15);
+    assert(user_usable(0,1));assert(!user_usable(0,-1));assert(!user_usable(0,0));assert(!user_usable(-1,1));
     puts("Host assertions passed (title, candidate, record bounds, file magic, matching, range, combo latch)");return 0;
 }

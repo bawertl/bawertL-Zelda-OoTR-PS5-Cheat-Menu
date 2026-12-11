@@ -91,7 +91,12 @@ static int snapshot(struct observed *list,size_t *count){
             app_info_t info;memset(&info,0,sizeof info);
             o.app_rc=sceKernelGetAppInfo(o.pid,&info);
             if(o.app_rc==0){o.app_id=info.app_id;o.app_type=info.app_type;memcpy(o.title,info.title_id,sizeof info.title_id);}
-            process_path(&o);
+            /* The previous path API returned ENOENT for every process.
+             * Keep the optional check for exact metadata candidates only. */
+            o.path_errno=-1; /* not queried */
+            if(o.pid!=getpid()&&target_candidate(o.title,o.cmd,o.app_rc,o.app_id)){
+                o.path_errno=0;process_path(&o);
+            }
             o.flags=o.pid==getpid()?0:match_flags(o.title,o.cmd,o.path);
             clean_text(o.title);clean_text(o.cmd);clean_text(o.path);
             list[(*count)++]=o;
@@ -126,12 +131,12 @@ struct pad_probe {
     int initialized,owned,notified;
     int32_t handle;
     unsigned reads,errors,disconnected,combos;
-    unsigned retry_at,consecutive_errors;
+    unsigned retry_at,consecutive_errors,open_attempts;
     struct combo_state combo;
 };
 static void toast(const char *message){
     struct {char reserved[45];char message[3075];} req={0};
-    snprintf(req.message,sizeof req.message,"bawertL Zelda ELF Probe V0.1.2\n%s",message);
+    snprintf(req.message,sizeof req.message,"bawertL Zelda ELF Probe V0.1.3\n%s",message);
     int rc=sceKernelSendNotificationRequest(0,&req,sizeof req,0);
     report("NOTIFY rc=0x%x message=%s\n",(unsigned)rc,message);
 }
@@ -140,16 +145,19 @@ static void pad_release(struct pad_probe *p){
     p->handle=-1;p->owned=0;p->consecutive_errors=0;p->combo.released=0;
 }
 static void pad_open(struct pad_probe *p,unsigned elapsed){
-    if(p->handle>=0||elapsed<p->retry_at)return;
-    p->retry_at=elapsed+5;
+    if(p->handle>=0||elapsed<p->retry_at||p->open_attempts>=3)return;
+    p->retry_at=elapsed+15;p->open_attempts++;
     if(!p->initialized){
         int ur=sceUserServiceInitialize(NULL),pr=scePadInit();
         report("PAD init user_rc=0x%x pad_rc=0x%x\n",(unsigned)ur,(unsigned)pr);
         p->initialized=1;
     }
-    int32_t user=-1;int rc=sceUserServiceGetForegroundUser(&user);
-    if(rc||user==-1||user==0){user=-1;rc=sceUserServiceGetInitialUser(&user);}
-    if(rc||user==-1||user==0){report("PAD user unavailable rc=0x%x\n",(unsigned)rc);return;}
+    int32_t fg=-1,initial=-1;
+    int fr=sceUserServiceGetForegroundUser(&fg),ir=sceUserServiceGetInitialUser(&initial);
+    report("PAD users attempt=%u fg_rc=0x%x fg_user=0x%08x init_rc=0x%x init_user=0x%08x\n",p->open_attempts,(unsigned)fr,(unsigned)fg,(unsigned)ir,(unsigned)initial);
+    int32_t user=user_usable(fr,fg)?fg:user_usable(ir,initial)?initial:-1;
+    if(user==-1){report("PAD user unavailable; no handle attempt\n");return;}
+    report("PAD selected source=%s user=0x%08x; nonzero ID is not proof of permission\n",user_usable(fr,fg)?"foreground":"initial",(unsigned)user);
     int32_t h=scePadGetHandle(user,0,0);
     report("PAD get handle rc=0x%x\n",(unsigned)h);
     if(h<0){h=scePadOpen(user,0,0,NULL);report("PAD open rc=0x%x\n",(unsigned)h);if(h>=0)p->owned=1;}
@@ -178,14 +186,26 @@ static void pad_tick(struct pad_probe *p,unsigned elapsed){
  * A matching virtual address range is a clue, not validation of a guest image.
  */
 static void probe_maps(pid_t pid,unsigned elapsed){
-    int mib[4]={CTL_KERN,KERN_PROC,KERN_PROC_VMMAP,pid};size_t n=0;
+    int mib[4]={CTL_KERN,KERN_PROC,KERN_PROC_VMMAP,pid};
     report("VM BEGIN t=%us pid=%d expected_base=0x%" PRIx64 " guest_image=0x%" PRIx64 " guest_data=0x%" PRIx64 "\n",elapsed,(int)pid,BGH_HOST_BASE,BGH_GUEST_IMAGE,BGH_GUEST_DATA);
-    if(sysctl(mib,4,NULL,&n,NULL,0)!=0){report("VM size query failed errno=%d\n",errno);return;}
-    if(!n||n>32u*1024u*1024u){report("VM size unavailable or exceeds cap\n");return;}
-    unsigned char *buf=malloc(n);if(!buf){report("VM allocation failed\n");return;}
-    size_t used=n;
-    if(sysctl(mib,4,buf,&used,NULL,0)!=0){int e=errno;free(buf);report("VM query failed errno=%d\n",e);return;}
-    if(used>n){free(buf);report("VM response invalid\n");return;}
+    unsigned char *buf=NULL;size_t used=0;
+    for(unsigned attempt=1;attempt<=3;attempt++){
+        size_t n=0;
+        if(sysctl(mib,4,NULL,&n,NULL,0)!=0){int e=errno;report("VM size query failed attempt=%u errno=%d\n",attempt,e);if(e==ENOMEM)continue;return;}
+        size_t cap=vm_capacity(n);
+        if(!cap){report("VM size unavailable or exceeds cap: %zu\n",n);return;}
+        buf=malloc(cap);if(!buf){report("VM allocation failed\n");return;}
+        used=cap;
+        if(sysctl(mib,4,buf,&used,NULL,0)==0){
+            if(used>cap){free(buf);report("VM response invalid\n");return;}
+            report("VM buffer attempt=%u requested=%zu capacity=%zu used=%zu\n",attempt,n,cap,used);break;
+        }
+        int e=errno;free(buf);buf=NULL;
+        report("VM query failed attempt=%u errno=%d requested=%zu capacity=%zu\n",attempt,e,n,cap);
+        if(e!=ENOMEM)return;
+    }
+    if(!buf){report("VM query exhausted retries\n");return;}
+    struct vm_region top[BGH_VM_TOP];size_t ntop=0;
     size_t pos=0,count=0,clues=0;unsigned image=0,data=0,base=0;int valid=1;
     while(pos<used){
         struct kinfo_vmentry k={0};
@@ -196,16 +216,25 @@ static void probe_maps(pid_t pid,unsigned elapsed){
         size_t len=(size_t)k.kve_structsize;
         memcpy(&k,buf+pos,len<sizeof k?len:sizeof k);pos+=len;count++;
         if(k.kve_end<=k.kve_start){valid=0;break;}
+        vm_top_insert(top,&ntop,(struct vm_region){.start=k.kve_start,.end=k.kve_end,.prot=(unsigned)k.kve_protection,.type=k.kve_type});
         int b=range_contains(k.kve_start,k.kve_end,BGH_HOST_BASE);
         int i=range_contains(k.kve_start,k.kve_end,BGH_GUEST_IMAGE);
         int d=range_contains(k.kve_start,k.kve_end,BGH_GUEST_DATA);
         base+=(unsigned)b;image+=(unsigned)i;data+=(unsigned)d;
         if(b||i||d){clues++;report("VM CLUE start=0x%" PRIx64 " end=0x%" PRIx64 " prot=0x%x base=%d image=%d data=%d\n",(uint64_t)k.kve_start,(uint64_t)k.kve_end,(unsigned)k.kve_protection,b,i,d);}
     }
+    for(size_t j=0;j<ntop;j++){
+        const struct vm_region *r=&top[j];uint64_t bytes=r->end-r->start;
+        report("VM TOP rank=%zu start=0x%" PRIx64 " end=0x%" PRIx64 " bytes=%" PRIu64 " MiB=%.2f prot=0x%x type=%d %s\n",j+1,r->start,r->end,bytes,(double)bytes/1048576.0,r->prot,r->type,valid?"parsed":"partial");
+    }
     report("VM END records=%zu valid=%d clue_records=%zu base=%u image=%u data=%u; mapping only, guest build unverified\n",count,valid,clues,base,image,data);
     free(buf);
 }
 
+static int mono_ms(uint64_t *ms){
+    struct timespec t;if(clock_gettime(CLOCK_MONOTONIC,&t)!=0)return -1;
+    *ms=(uint64_t)t.tv_sec*1000u+(uint64_t)t.tv_nsec/1000000u;return 0;
+}
 static int observe(void){
     struct observed *prev=calloc(MAX_PROCS,sizeof *prev),*curr=calloc(MAX_PROCS,sizeof *curr);
     if(!prev||!curr){free(prev);free(curr);report("allocation failed\n");return 2;}
@@ -217,8 +246,12 @@ static int observe(void){
     struct observed selected={0};int selected_valid=0,announced=0;
     unsigned map_attempts=0,next_map=0,last_candidates=0,ever_unique=0;
     unsigned candidate_count=0;
+    uint64_t scan_ms_total=0,scan_ms_max=0;unsigned timed_scans=0;
+    static const unsigned map_offsets[]={0,15,45,90};
+    unsigned target_since=0;
     report("Flags: TITLE(full or numeric)=0x1 EXACT_PATH=0x2 FOLDER=0x4 NAME=0x8 EBOOT=0x10. Strong clues are not verified identity.\n");
     report("BEGIN observation: up to 120 seconds; start Zelda now; no activation\n");
+    report("PATH policy: candidates only; path_errno=-1 means not queried\n");
     for(unsigned attempt=0;attempt<=WINDOW_SECONDS;attempt++){
         if(clock_gettime(CLOCK_MONOTONIC,&now)!=0){errors++;break;}
         int64_t sec=(int64_t)now.tv_sec-(int64_t)begin.tv_sec;
@@ -226,7 +259,11 @@ static int observe(void){
         elapsed=sec<0?0u:(unsigned)sec;
         if(elapsed>WINDOW_SECONDS)break;
         size_t cn=0;
-        if(snapshot(curr,&cn)==0){
+        uint64_t scan_start=0,scan_end=0;int ts=mono_ms(&scan_start);
+        int snap_rc=snapshot(curr,&cn);int te=mono_ms(&scan_end);
+        int timing_ok=ts==0&&te==0&&scan_end>=scan_start;
+        if(timing_ok){uint64_t dt=scan_end-scan_start;scan_ms_total+=dt;timed_scans++;if(dt>scan_ms_max)scan_ms_max=dt;}
+        if(snap_rc==0){
             unsigned app_ok=0,path_ok=0;strong=0;weak=0;candidate_count=0;
             const struct observed *candidate=NULL;
             for(size_t i=0;i<cn;i++){
@@ -240,17 +277,20 @@ static int observe(void){
             }
             for(size_t i=0;i<pn;i++)if(!lookup(curr,cn,&prev[i]))log_proc("GONE",elapsed,&prev[i]);
             if(!have||elapsed>=last_beat+10||elapsed>=WINDOW_SECONDS){
-                report("SCAN t=%us processes=%zu app_ok=%u path_ok=%u strong=%u weak=%u\n",elapsed,cn,app_ok,path_ok,strong,weak);last_beat=elapsed;
+                report("SCAN t=%us processes=%zu app_ok=%u path_ok=%u strong=%u weak=%u snapshot_ms=%" PRIu64 " timing_valid=%d\n",elapsed,cn,app_ok,path_ok,strong,weak,timing_ok?scan_end-scan_start:0,timing_ok);last_beat=elapsed;
             }
             if(candidate_count!=last_candidates){report("CANDIDATES t=%us count=%u\n",elapsed,candidate_count);last_candidates=candidate_count;}
             if(candidate_count==1){
                 if(!selected_valid||!same_identity(&selected,candidate)){
-                    pad_release(&pad);selected=*candidate;selected_valid=1;map_attempts=0;next_map=elapsed;
+                    pad_release(&pad);selected=*candidate;selected_valid=1;map_attempts=0;next_map=elapsed;target_since=elapsed;pad.open_attempts=0;pad.retry_at=elapsed;
                     ever_unique++;
                     report("TARGET UNIQUE t=%us pid=%d title=%s cmd=%s; metadata only\n",elapsed,(int)selected.pid,selected.title,selected.cmd);
                     if(!announced){announced=1;toast("Zelda process detected. Diagnostic only; no cheats active.");}
                 }
-                if(map_attempts<3&&elapsed>=next_map){probe_maps(selected.pid,elapsed);map_attempts++;next_map=elapsed+10;}
+                if(map_attempts<sizeof map_offsets/sizeof map_offsets[0]&&elapsed>=next_map){
+                    probe_maps(selected.pid,elapsed);map_attempts++;
+                    if(map_attempts<sizeof map_offsets/sizeof map_offsets[0])next_map=target_since+map_offsets[map_attempts];
+                }
                 pad_open(&pad,elapsed);
             }else if(selected_valid){selected_valid=0;pad_release(&pad);report("TARGET LOST OR AMBIGUOUS t=%us; pad paused\n",elapsed);}
             struct observed *tmp=prev;prev=curr;curr=tmp;pn=cn;have=1;scans++;
@@ -266,6 +306,7 @@ static int observe(void){
         }
     }
     pad_release(&pad);
+    report("TIMING snapshot_samples=%u total_ms=%" PRIu64 " max_ms=%" PRIu64 " mean_ms=%.2f; excludes VM and pad calls\n",timed_scans,scan_ms_total,scan_ms_max,timed_scans?(double)scan_ms_total/timed_scans:0.0);
     report("SUMMARY unique_observations=%u last_candidates=%u pad_reads=%u pad_errors=%u pad_disconnected=%u combos=%u\n",ever_unique,candidate_count,pad.reads,pad.errors,pad.disconnected,pad.combos);
     report("END observation t=%us scans=%u errors=%u last_strong=%u last_weak=%u; %s; no target modified or activated\n",elapsed,scans,errors,strong,weak,have?"metadata only":"no successful snapshot");
     free(prev);free(curr);return have?0:2;

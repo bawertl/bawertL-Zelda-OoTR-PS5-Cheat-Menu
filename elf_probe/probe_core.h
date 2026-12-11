@@ -6,7 +6,7 @@
 #include <stdint.h>
 #define BGH_PATH "/data/homebrew/PPSA93339/eboot.bin"
 #define BGH_TITLE "PPSA93339"
-#define BGH_PROBE_VERSION "0.1.2"
+#define BGH_PROBE_VERSION "0.1.3"
 static inline int target_title(const char *id) {
     return strcmp(id,BGH_TITLE)==0 || strcmp(id,"93339")==0;
 }
@@ -40,12 +40,32 @@ static inline int strong_match(unsigned f) {return (f&(MATCH_TITLE|MATCH_PATH))!
 static inline int target_candidate(const char *title,const char *cmd,int app_rc,uint32_t app_id) {
     return app_rc==0 && app_id!=0 && target_title(title) && strcmp(cmd,"eboot.bin")==0;
 }
-#define BGH_HOST_BASE UINT64_C(0x100000000000)
+/* Longshot v3.0.0 ps5/build.py COMMON overrides the generic a64.h default. */
+#define BGH_HOST_BASE UINT64_C(0x1000000000)
 #define BGH_GUEST_IMAGE (BGH_HOST_BASE+UINT64_C(0x80000000))
 #define BGH_GUEST_DATA (BGH_HOST_BASE+UINT64_C(0x84c9e898))
 static inline int range_contains(uint64_t start,uint64_t end,uint64_t address) {
     return start<=address && address<end;
 }
+/* Bounded metadata allocation; no game memory bytes are accessed. */
+#define BGH_VM_CAP (32u*1024u*1024u)
+#define BGH_VM_TOP 15u
+static inline size_t vm_capacity(size_t n) {
+    if(!n||n>BGH_VM_CAP)return 0;
+    return n+(n/2>BGH_VM_CAP-n?BGH_VM_CAP-n:n/2);
+}
+struct vm_region { uint64_t start,end; unsigned prot; int type; };
+static inline void vm_top_insert(struct vm_region *top,size_t *count,struct vm_region item){
+    if(item.end<=item.start)return;
+    uint64_t size=item.end-item.start;
+    size_t i=0;
+    while(i<*count && top[i].end-top[i].start>=size)i++;
+    if(i>=BGH_VM_TOP)return;
+    if(*count<BGH_VM_TOP)(*count)++;
+    for(size_t j=*count-1;j>i;j--)top[j]=top[j-1];
+    top[i]=item;
+}
+static inline int user_usable(int rc,int32_t id){return rc==0&&id!=0&&id!=-1;}
 /* DualSense native button masks: R3 = 0x4, RIGHT = 0x20. */
 #define BGH_COMBO UINT32_C(0x24)
 struct combo_state { int released; int fired; };
