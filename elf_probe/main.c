@@ -19,6 +19,11 @@
 #include <time.h>
 #include <stddef.h>
 #include "probe_core.h"
+#include "pad_bridge.h"
+#include <sys/socket.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
+#include <fcntl.h>
 
 typedef struct app_info {
     uint32_t app_id;
@@ -111,75 +116,46 @@ static int changed(const struct observed *a,const struct observed *b){
 static void log_proc(const char *event,unsigned elapsed,const struct observed *o){
     report("%s t=%us pid=%d ppid=%d start=%" PRId64 ".%06" PRId64 " cmd=\"%s\" title=\"%s\" app=%" PRIu32 " type=%" PRIu32 " app_rc=%d path=\"%s\" path_errno=%d flags=0x%x%s\n",event,elapsed,(int)o->pid,(int)o->ppid,o->start_sec,o->start_usec,o->cmd,o->title,o->app_id,o->app_type,o->app_rc,o->path,o->path_errno,o->flags,o->pid==getpid()?" SELF":strong_match(o->flags)?" STRONG_CLUE":"");
 }
-/* Read-only native pad input. No injection or controller ownership changes.
- * Public ABI layout corroborated by PS5 native gamepad research and octet.
- * An oversized aligned buffer is used; only buttons and connected are read.
- */
-int32_t sceUserServiceInitialize(void *params);
-int32_t sceUserServiceGetForegroundUser(int32_t *user);
-int32_t sceUserServiceGetInitialUser(int32_t *user);
-int32_t scePadInit(void);
-int32_t scePadGetHandle(int32_t user,int32_t type,int32_t index);
-int32_t scePadOpen(int32_t user,int32_t type,int32_t index,const void *params);
-int32_t scePadClose(int32_t handle);
-int32_t scePadReadState(int32_t handle,void *data);
+/* Local diagnostic bridge. Never opens a native pad handle in the external ELF. */
 int sceKernelSendNotificationRequest(int,void *,size_t,int);
-struct pad_buffer { uint32_t buttons; unsigned char before_connected[72]; unsigned char connected; unsigned char rest[179]; };
-_Static_assert(offsetof(struct pad_buffer,connected)==76,"pad connected offset");
-_Static_assert(sizeof(struct pad_buffer)==256,"pad buffer capacity");
-struct pad_probe {
-    int initialized,owned,notified;
-    int32_t handle;
-    unsigned reads,errors,disconnected,combos;
-    unsigned retry_at,consecutive_errors,open_attempts;
-    struct combo_state combo;
-};
+static int mono_ms(uint64_t *ms);
+struct pad_probe { int fd; unsigned packets, rejected, errors, combos; uint64_t since; };
 static void toast(const char *message){
     struct {char reserved[45];char message[3075];} req={0};
-    snprintf(req.message,sizeof req.message,"bawertL Zelda ELF Probe V0.1.3\n%s",message);
+    snprintf(req.message,sizeof req.message,"bawertL Zelda ELF Probe V0.1.4\n%s",message);
     int rc=sceKernelSendNotificationRequest(0,&req,sizeof req,0);
     report("NOTIFY rc=0x%x message=%s\n",(unsigned)rc,message);
 }
 static void pad_release(struct pad_probe *p){
-    if(p->handle>=0&&p->owned){int rc=scePadClose(p->handle);report("PAD close own handle rc=0x%x\n",(unsigned)rc);}
-    p->handle=-1;p->owned=0;p->consecutive_errors=0;p->combo.released=0;
+    if(p->fd>=0)close(p->fd);
+    p->fd=-1;
 }
 static void pad_open(struct pad_probe *p,unsigned elapsed){
-    if(p->handle>=0||elapsed<p->retry_at||p->open_attempts>=3)return;
-    p->retry_at=elapsed+15;p->open_attempts++;
-    if(!p->initialized){
-        int ur=sceUserServiceInitialize(NULL),pr=scePadInit();
-        report("PAD init user_rc=0x%x pad_rc=0x%x\n",(unsigned)ur,(unsigned)pr);
-        p->initialized=1;
-    }
-    int32_t fg=-1,initial=-1;
-    int fr=sceUserServiceGetForegroundUser(&fg),ir=sceUserServiceGetInitialUser(&initial);
-    report("PAD users attempt=%u fg_rc=0x%x fg_user=0x%08x init_rc=0x%x init_user=0x%08x\n",p->open_attempts,(unsigned)fr,(unsigned)fg,(unsigned)ir,(unsigned)initial);
-    int32_t user=user_usable(fr,fg)?fg:user_usable(ir,initial)?initial:-1;
-    if(user==-1){report("PAD user unavailable; no handle attempt\n");return;}
-    report("PAD selected source=%s user=0x%08x; nonzero ID is not proof of permission\n",user_usable(fr,fg)?"foreground":"initial",(unsigned)user);
-    int32_t h=scePadGetHandle(user,0,0);
-    report("PAD get handle rc=0x%x\n",(unsigned)h);
-    if(h<0){h=scePadOpen(user,0,0,NULL);report("PAD open rc=0x%x\n",(unsigned)h);if(h>=0)p->owned=1;}
-    if(h>=0)p->handle=h;
+    if(p->fd>=0)return;
+    uint64_t now;
+    if(mono_ms(&now)!=0){p->errors++;return;}
+    int fd=socket(AF_INET,SOCK_DGRAM,0);
+    if(fd<0){p->errors++;report("BRIDGE socket failed errno=%d\n",errno);return;}
+    int flags=fcntl(fd,F_GETFL,0);
+    if(flags<0||fcntl(fd,F_SETFL,flags|O_NONBLOCK)<0){p->errors++;close(fd);return;}
+    struct sockaddr_in addr={0};
+    addr.sin_family=AF_INET;addr.sin_port=htons(BGH_BRIDGE_PORT);addr.sin_addr.s_addr=htonl(INADDR_LOOPBACK);
+    if(bind(fd,(const struct sockaddr *)&addr,sizeof addr)!=0){p->errors++;report("BRIDGE bind failed errno=%d\n",errno);close(fd);return;}
+    p->fd=fd;p->since=now;
+    report("BRIDGE ready t=%us; local only; release L3 and R3, then press both\n",elapsed);
 }
 static void pad_tick(struct pad_probe *p,unsigned elapsed){
-    if(p->handle<0)return;
-    _Alignas(16) struct pad_buffer data={0};
-    int32_t rc=scePadReadState(p->handle,&data);
-    if(rc!=0){
-        p->errors++;p->consecutive_errors++;combo_update(&p->combo,0,0);
-        if(p->consecutive_errors==1)report("PAD read failed t=%us rc=0x%x\n",elapsed,(unsigned)rc);
-        if(p->consecutive_errors>=5){pad_release(p);p->retry_at=elapsed+5;}
-        return;
-    }
-    p->consecutive_errors=0;
-    if(!data.connected){p->disconnected++;combo_update(&p->combo,0,0);return;}
-    if(p->reads++==0)report("PAD first connected read t=%us\n",elapsed);
-    if(combo_update(&p->combo,1,data.buttons)){
-        p->combos++;
-        report("COMBO DETECTED t=%us RIGHT+R3; controller test only, no cheat/menu activation\n",elapsed);
-        toast("RIGHT + R3 detected. Controller test only.");
+    if(p->fd<0)return;
+    for(unsigned i=0;i<16;i++){
+        unsigned char buf[BGH_EVENT_SIZE+1];struct sockaddr_in source={0};socklen_t nsrc=sizeof source;
+        ssize_t n=recvfrom(p->fd,buf,sizeof buf,0,(struct sockaddr *)&source,&nsrc);
+        if(n<0){if(errno!=EAGAIN&&errno!=EWOULDBLOCK&&errno!=EINTR)p->errors++;break;}
+        p->packets++;
+        uint64_t now=0;
+        if(nsrc<sizeof source||source.sin_family!=AF_INET||source.sin_addr.s_addr!=htonl(INADDR_LOOPBACK)||source.sin_port!=htons(BGH_OVERLAY_PORT)||mono_ms(&now)!=0||!bgh_event_valid(buf,(size_t)n,now,p->since)){
+            p->rejected++;continue;
+        }
+        if(p->combos==0){p->combos++;report("COMBO DETECTED t=%us L3+R3; local overlay event; no cheats or menu active\n",elapsed);toast("Controller successfully detected! L3 + R3. Diagnostic only.");}
     }
 }
 /* VM mapping metadata only. Never read or modify bytes in the target process.
@@ -242,7 +218,7 @@ static int observe(void){
     if(clock_gettime(CLOCK_MONOTONIC,&begin)!=0){free(prev);free(curr);report("clock unavailable\n");return 2;}
     size_t pn=0;unsigned scans=0,errors=0,last_beat=0,elapsed=0;
     unsigned strong=0,weak=0;int have=0;
-    struct pad_probe pad={.handle=-1};
+    struct pad_probe pad={.fd=-1};
     struct observed selected={0};int selected_valid=0,announced=0;
     unsigned map_attempts=0,next_map=0,last_candidates=0,ever_unique=0;
     unsigned candidate_count=0;
@@ -282,7 +258,7 @@ static int observe(void){
             if(candidate_count!=last_candidates){report("CANDIDATES t=%us count=%u\n",elapsed,candidate_count);last_candidates=candidate_count;}
             if(candidate_count==1){
                 if(!selected_valid||!same_identity(&selected,candidate)){
-                    pad_release(&pad);selected=*candidate;selected_valid=1;map_attempts=0;next_map=elapsed;target_since=elapsed;pad.open_attempts=0;pad.retry_at=elapsed;
+                    pad_release(&pad);selected=*candidate;selected_valid=1;map_attempts=0;next_map=elapsed;target_since=elapsed;
                     ever_unique++;
                     report("TARGET UNIQUE t=%us pid=%d title=%s cmd=%s; metadata only\n",elapsed,(int)selected.pid,selected.title,selected.cmd);
                     if(!announced){announced=1;toast("Zelda process detected. Diagnostic only; no cheats active.");}
@@ -307,7 +283,7 @@ static int observe(void){
     }
     pad_release(&pad);
     report("TIMING snapshot_samples=%u total_ms=%" PRIu64 " max_ms=%" PRIu64 " mean_ms=%.2f; excludes VM and pad calls\n",timed_scans,scan_ms_total,scan_ms_max,timed_scans?(double)scan_ms_total/timed_scans:0.0);
-    report("SUMMARY unique_observations=%u last_candidates=%u pad_reads=%u pad_errors=%u pad_disconnected=%u combos=%u\n",ever_unique,candidate_count,pad.reads,pad.errors,pad.disconnected,pad.combos);
+    report("SUMMARY unique_observations=%u last_candidates=%u bridge_packets=%u bridge_errors=%u bridge_rejected=%u combos=%u\n",ever_unique,candidate_count,pad.packets,pad.errors,pad.rejected,pad.combos);
     report("END observation t=%us scans=%u errors=%u last_strong=%u last_weak=%u; %s; no target modified or activated\n",elapsed,scans,errors,strong,weak,have?"metadata only":"no successful snapshot");
     free(prev);free(curr);return have?0:2;
 }
@@ -330,7 +306,7 @@ int main(void){
     if(fd>=0){logfile=fdopen(fd,"w");if(!logfile)close(fd);}
     report("bawertL Zelda ELF Probe v%s\n",BGH_PROBE_VERSION);
     if(logfile)report("log=%s\n",path);else report("log unavailable; stdout only\n");
-    report("Diagnostic only: process and VM metadata, read-only controller test, notifications; no game memory contents access, injection, cheats, save or eboot writes.\n");
+    report("Diagnostic only: process and VM metadata, local controller-event receiver, notifications; this receiver does not inject, read game memory contents, modify saves or eboot. Modified companion overlay retains its upstream system UI hooks.\n");
     probe_image();
     int result=observe();
     if(logfile)fclose(logfile);

@@ -6,7 +6,7 @@
 #include <stdint.h>
 #define BGH_PATH "/data/homebrew/PPSA93339/eboot.bin"
 #define BGH_TITLE "PPSA93339"
-#define BGH_PROBE_VERSION "0.1.3"
+#define BGH_PROBE_VERSION "0.1.4"
 static inline int target_title(const char *id) {
     return strcmp(id,BGH_TITLE)==0 || strcmp(id,"93339")==0;
 }
