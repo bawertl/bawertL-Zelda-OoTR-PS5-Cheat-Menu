@@ -1,8 +1,8 @@
-name: Zelda ELF Probe V0.1.6 (experimental)
+name: Zelda ELF Probe V0.1.7 (experimental)
 on:
   workflow_dispatch:
   push:
-    branches: [elf-probe-v0.1.6]
+    branches: [elf-probe-v0.1.7]
     paths: ['elf_probe/**', '.github/workflows/zelda-elf-probe.yml']
 permissions:
   contents: read
@@ -47,30 +47,30 @@ jobs:
         run: |
           cd /tmp/bgh-overlay
           bash scripts/ps5_source_build.sh
-          grep -aFq 'BGH016C1' dist/Common_FPS_ShellUI_v1.2.1.elf
-          grep -aFq 'BGH016C1' dist/Common_FPS_PS5_v1.2.1.elf
-          grep -aFq 'id_bgh016_base' dist/Common_FPS_ShellUI_v1.2.1.elf
-          grep -aFq 'id_bgh016_detail' dist/Common_FPS_ShellUI_v1.2.1.elf
+          grep -aFq 'BGH017C1' dist/Common_FPS_ShellUI_v1.2.1.elf
+          grep -aFq 'BGH017C1' dist/Common_FPS_PS5_v1.2.1.elf
+          grep -aFq 'id_bgh017_base' dist/Common_FPS_ShellUI_v1.2.1.elf
+          grep -aFq 'id_bgh017_detail' dist/Common_FPS_ShellUI_v1.2.1.elf
       - name: Prepare single-ELF artifact and corresponding source references
         run: |
           mkdir -p test-output/source
-          cp /tmp/bgh-overlay/dist/Common_FPS_PS5_v1.2.1.elf test-output/bawertL_Zelda_ELF_Probe_V0.1.6.elf
+          cp /tmp/bgh-overlay/dist/Common_FPS_PS5_v1.2.1.elf test-output/bawertL_Zelda_ELF_Probe_V0.1.7.elf
           cp elf_probe/README.md test-output/TEST_README.md
           cp /tmp/bgh-overlay/LICENSE test-output/OVERLAY_LICENSE.txt
           # The internal renderer is embedded by upstream; never distribute a separate ELF here.
-          cp elf_probe/patch_overlay.py elf_probe/main.c elf_probe/probe_worker.h elf_probe/probe_core.h elf_probe/pad_bridge.h elf_probe/menu_state.h elf_probe/menu_assets.h elf_probe/menu_renderer.inc elf_probe/generate_menu_assets.py test-output/source/
+          cp elf_probe/patch_overlay.py elf_probe/main.c elf_probe/probe_worker.h elf_probe/probe_core.h elf_probe/pad_bridge.h elf_probe/menu_state.h elf_probe/menu_catalog.h elf_probe/menu_catalog.json elf_probe/menu_assets.h elf_probe/menu_renderer.inc elf_probe/generate_menu_assets.py elf_probe/CHEAT_PORT_REVIEW.md test-output/source/
           git -C /tmp/bgh-overlay diff > test-output/source/overlay-v1.0.1-bawertL.patch
           printf '%s\n' 'Overlay: https://github.com/erickdavestech/ps5-dualsense-overlay/tree/e1de419707860a8da01d3604b0b5632771159756' 'Modified source: run supplied patch_overlay.py with companion sources against that exact commit.' 'Project sources: this repository at the GitHub Actions run commit.' "Project commit: $GITHUB_SHA" > test-output/source/SOURCES.txt
           cd test-output
           test "$(find . -type f -name '*.elf' | wc -l)" -eq 1
-          readelf -h -l -d bawertL_Zelda_ELF_Probe_V0.1.6.elf
-          grep -aFq 'SINGLE ELF: observer and overlay controller share existing main loop' bawertL_Zelda_ELF_Probe_V0.1.6.elf
-          grep -aFq 'MENU OPEN EVENT' bawertL_Zelda_ELF_Probe_V0.1.6.elf
-          grep -aFq 'BGH016C1' bawertL_Zelda_ELF_Probe_V0.1.6.elf
+          readelf -h -l -d bawertL_Zelda_ELF_Probe_V0.1.7.elf
+          grep -aFq 'SINGLE ELF: observer and overlay controller share existing main loop' bawertL_Zelda_ELF_Probe_V0.1.7.elf
+          grep -aFq 'MENU OPEN EVENT' bawertL_Zelda_ELF_Probe_V0.1.7.elf
+          grep -aFq 'BGH017C1' bawertL_Zelda_ELF_Probe_V0.1.7.elf
           sha256sum *.elf > SHA256.txt
           cat SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: bawertL_Zelda_ELF_Probe_V0.1.6_TEST
+          name: bawertL_Zelda_ELF_Probe_V0.1.7_TEST
           path: test-output/
           if-no-files-found: error
