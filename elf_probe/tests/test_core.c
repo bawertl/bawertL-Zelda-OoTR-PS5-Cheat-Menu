@@ -4,7 +4,7 @@
 #include <stdio.h>
 int main(void){
     assert(target_title("PPSA93339")); assert(!target_title("PPSA99079"));
-    assert(!target_title("PPSA93338")); char bad[10]="PPSA93339";bad[9]='X';assert(!target_title(bad));
+    assert(!target_title("PPSA93338")); assert(!target_title((char[11]){'P','P','S','A','9','3','3','3','9','X',0}));
     assert(record_ok(200,100,100));assert(!record_ok(99,100,100));assert(!record_ok(200,0,100));assert(!record_ok(200,99,100));
     unsigned char e[64]={0x7f,'E','L','F',2,1};e[18]=62;
     assert(strcmp(image_kind(e,64),"ELF64 little-endian x86-64")==0);e[18]=183;
@@ -31,5 +31,12 @@ int main(void){
     assert(!match_flags((const char[10]){0},"unrelated","/data/eboot.bin.bak"));
     assert(!strong_match(match_flags((const char[10]){0},"eboot.bin","/data/homebrew/PPSA93339/eboot.bin.bak")));
     assert(match_flags("PPSA93339","","")==MATCH_TITLE);
-    puts("32 host assertions passed (title, record bounds, file magic, multi-criteria matching)");return 0;
+    assert(target_title("93339"));assert(!target_title("933390"));assert(!target_title("X93339"));assert(!target_title("93338"));assert(!target_title(""));
+    assert(match_flags("93339","eboot.bin","")== (MATCH_TITLE|MATCH_EBOOT));
+    assert(target_candidate("93339","eboot.bin",0,16408));assert(target_candidate("PPSA93339","eboot.bin",0,16408));
+    assert(!target_candidate("93339","other",0,16408));assert(!target_candidate("93339","eboot.bin",-1,16408));assert(!target_candidate("93339","eboot.bin",0,0));assert(!target_candidate("99079","eboot.bin",0,16408));
+    assert(range_contains(100,200,100));assert(!range_contains(100,200,200));assert(!range_contains(200,100,150));
+    struct combo_state c={0};assert(!combo_update(&c,1,0x24));assert(!combo_update(&c,1,0));assert(!combo_update(&c,1,4));assert(combo_update(&c,1,0x24));assert(!combo_update(&c,1,0x24));assert(!combo_update(&c,1,0));assert(!combo_update(&c,1,0x24));
+    struct combo_state d={0};assert(!combo_update(&d,1,0));assert(!combo_update(&d,0,0));assert(!combo_update(&d,1,0x24));assert(!combo_update(&d,1,0));assert(combo_update(&d,1,0x24));
+    puts("Host assertions passed (title, candidate, record bounds, file magic, matching, range, combo latch)");return 0;
 }
