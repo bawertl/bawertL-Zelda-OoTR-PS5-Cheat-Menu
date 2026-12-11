@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * V0.2.0: catalog preview only. All actions intentionally unavailable.
+ * V0.2.1: three experimental refill requests; all other actions unavailable.
  */
 #ifndef BGH_MENU_STATE_H
 #define BGH_MENU_STATE_H
@@ -13,7 +13,7 @@
 #define BGH_CIRCLE 0x2000u
 #define BGH_CROSS 0x4000u
 #define BGH_MENU_COLS 2u
-enum bgh_menu_action { BGH_NONE, BGH_OPEN, BGH_CLOSE, BGH_MOVE, BGH_CONFIRM, BGH_BACK, BGH_UNAVAILABLE };
+enum bgh_menu_action { BGH_NONE, BGH_OPEN, BGH_CLOSE, BGH_MOVE, BGH_CONFIRM, BGH_BACK, BGH_UNAVAILABLE, BGH_REQUEST };
 struct bgh_menu_state {
     struct bgh_chord chord;
     unsigned visible, detail, selected, wait_release, row, blocked;
@@ -36,7 +36,7 @@ static inline enum bgh_menu_action bgh_menu_step(struct bgh_menu_state *s,int co
     if(edges&BGH_CIRCLE){if(s->detail){s->detail=0;s->row=s->blocked=0;return BGH_BACK;}s->visible=0;return BGH_CLOSE;}
     uint32_t nav=edges&(BGH_UP|BGH_DOWN|BGH_LEFT|BGH_RIGHT);
     if(s->detail){
-        if(edges&BGH_CROSS){s->blocked=1;return BGH_UNAVAILABLE;}
+        if(edges&BGH_CROSS){if(bgh_action_id(s->selected,s->row)){s->blocked=0;return BGH_REQUEST;}s->blocked=1;return BGH_UNAVAILABLE;}
         const unsigned old=s->row, count=bgh_row_counts[s->selected];
         if(nav==BGH_UP&&old>0)s->row--;
         if(nav==BGH_DOWN&&old+1<count)s->row++;

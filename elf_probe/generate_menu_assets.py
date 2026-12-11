@@ -29,12 +29,12 @@ def shell(title,sub):
     im,rr,text,line,dot=canvas()
     rr((2,2,W-3,H-3),26,(22,25,32,246),(88,97,111,255),1)
     text(26,24,'bawertL Zelda OoTR Cheat Menu',31,white,True)
-    text(27,65,'V0.2.0  |  ELF EDITION  |  '+sub,18,soft)
+    text(27,65,'V0.2.1  |  ELF EDITION  |  '+sub,18,soft)
     rr((818,28,1053,63),15,(46,52,64,255))
-    text(836,36,'PREVIEW - LOCKED',17,blue,True)
+    text(836,36,'EXPERIMENTAL',17,blue,True)
     text(26,105,title,22,white,True)
     text(26,639,'RIGHT + R3  Open / Close',18,blue,True)
-    text(755,639,'NO CHEATS EXECUTED',16,muted,True)
+    text(755,639,'TEST: SEE NOTICES',16,muted,True)
     return im,rr,text,line,dot
 
 def icon(kind,x,y,rr,line,dot):
@@ -56,7 +56,7 @@ def icon(kind,x,y,rr,line,dot):
     elif kind=='bag':rr((x-13,y-6,x+13,y+13),4,None,blue,2);L([(-6,-6),(-6,-12),(6,-12),(6,-6)])
 
 def home():
-    im,rr,text,line,dot=shell('All functions at a glance','0 ACTIVE')
+    im,rr,text,line,dot=shell('All functions at a glance','3 REFILL TESTS')
     for i,c in enumerate(CAT):
         x=X+(i%2)*(CW+GX);y=Y+(i//2)*(CH+GY)
         rr((x,y,x+CW,y+CH),16,(39,44,55,255),(65,73,87,255))
@@ -68,21 +68,21 @@ def home():
 
 def page(c,part):
     rows=c['rows'][part*PER:(part+1)*PER];total=(len(c['rows'])+PER-1)//PER
-    im,rr,text,line,dot=shell(c['title']+f'    {part+1}/{total}','0 ACTIVE')
+    im,rr,text,line,dot=shell(c['title']+f'    {part+1}/{total}','3 REFILL TESTS')
     for i,label in enumerate(rows):
         y=RY+i*(RH+RG)
         rr((RX,y,RX+RW,y+RH),11,(39,44,55,255),(65,73,87,255))
         text(RX+20,y+11,label,23,white)
         rr((RX+RW-143,y+8,RX+RW-12,y+RH-8),15,(55,60,71,255))
-        text(RX+RW-124,y+15,'LOCKED',16,soft,True)
-    text(26,606,'D-pad: Select / page    X: Status    Circle: Back',19,soft)
+        text(RX+RW-124,y+15,'TEST' if label in ('Infinite Health','Infinite Magic','Infinite Bombs') else 'LOCKED',16,soft,True)
+    text(26,606,'D-pad: Select / page    X: Test / toggle    Circle: Back',19,soft)
     return im
 
 def border(w,h):
     im,rr,_,_,_=canvas(w,h);rr((2,2,w-3,h-3),12,None,blue,3);return im
 
 def message():
-    im,rr,text,_,_=canvas(MW,MH);rr((0,0,MW-1,MH-1),12,(57,42,30,255));text(17,10,'Unavailable: game integration not verified. No cheat executed.',20,(255,213,147,255),True);return im
+    im,rr,text,_,_=canvas(MW,MH);rr((0,0,MW-1,MH-1),12,(57,42,30,255));text(17,10,'Unavailable: no verified backend for this action. Nothing executed.',20,(255,213,147,255),True);return im
 
 def png(im,w,h):
     im=im.resize((w,h),Image.Resampling.LANCZOS).quantize(colors=128,method=Image.Quantize.FASTOCTREE,dither=Image.Dither.NONE)

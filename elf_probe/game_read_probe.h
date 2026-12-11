@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * V0.2.0 bounded READ-ONLY game integration candidate. No write or remote
- * execution interface. Layout from src/bgh_v024_age.h, bgh_cheats_ps5.h and
+ * Original V0.2.0 bounded READ-ONLY candidate sampler; reused in V0.2.1.
+ * This header provides only reads. Separate refill code has additional gates. Layout from src/bgh_v024_age.h, bgh_cheats_ps5.h and
  * Longshot v3.0.0 host/hos_main.c (blob 40ff36199d377560e4aa9b3c2fd936387001d3fb).
  * All values are candidates until the running guest build is independently
  * verified. No sample, even a plausible result, authorizes a cheat.
@@ -29,6 +29,7 @@ struct bgh_read_context {
     int (*copyout)(void *,uint64_t,void *,size_t);
     void *opaque;
     unsigned calls,bytes;
+    unsigned max_calls,max_bytes; /* zero retains original diagnostic limits */
     int backend_rc;
 };
 struct bgh_game_sample {
@@ -67,7 +68,8 @@ static inline enum bgh_read_result bgh_read_exact(struct bgh_read_context *c,uin
     unsigned char first[48],second[48];
     if(c->backend_rc)return BGH_READ_BACKEND;
     if(!n||n>sizeof first||!bgh_read_mapped(c,a,n))return BGH_READ_RANGE;
-    if(!c->copyout||c->calls>BGH_READ_CAP-2u||c->bytes>BGH_READ_BYTES_CAP-2u*n)return BGH_READ_BUDGET;
+    unsigned cc=c->max_calls?c->max_calls:BGH_READ_CAP,bc=c->max_bytes?c->max_bytes:BGH_READ_BYTES_CAP;
+    if(!c->copyout||cc<2u||bc<2u*n||c->calls>cc-2u||c->bytes>bc-2u*n)return BGH_READ_BUDGET;
     memset(first,0xa5,n);memset(second,0x5a,n);
     c->calls++;c->bytes+=(unsigned)n;
     c->backend_rc=c->copyout(c->opaque,BGH_HOST_BASE+a,first,n);

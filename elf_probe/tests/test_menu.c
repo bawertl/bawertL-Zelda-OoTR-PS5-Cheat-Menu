@@ -18,7 +18,7 @@ int main(void){
     TAP(BGH_UP|BGH_RIGHT,BGH_NONE);assert(s.selected==0);
     TAP(BGH_CROSS,BGH_CONFIRM);assert(s.detail&&s.visible&&s.row==0);
     STEP(BGH_CROSS,BGH_NONE);TAP(BGH_DOWN,BGH_MOVE);assert(s.row==1);
-    TAP(BGH_CROSS,BGH_UNAVAILABLE);assert(s.blocked);STEP(BGH_CROSS,BGH_NONE);
+    TAP(BGH_CROSS,BGH_REQUEST);assert(!s.blocked);STEP(BGH_CROSS,BGH_NONE);
     TAP(BGH_UP,BGH_MOVE);assert(s.row==0&&!s.blocked);TAP(BGH_UP,BGH_NONE);
     TAP(BGH_CIRCLE,BGH_BACK);assert(!s.detail&&s.visible);
     STEP(BGH_CIRCLE,BGH_NONE);TAP(BGH_MENU_CHORD,BGH_CLOSE);assert(!s.visible);
@@ -32,7 +32,7 @@ int main(void){
         STEP(BGH_CROSS,BGH_CONFIRM);assert(bgh_menu_page(&s)==bgh_page_starts[c]);
         for(unsigned r=0;r<bgh_row_counts[c];r++){
             assert(s.row==r&&bgh_menu_page(&s)<BGH_DETAIL_PAGES);
-            TAP(BGH_CROSS,BGH_UNAVAILABLE);assert(s.blocked);
+            TAP(BGH_CROSS,bgh_action_id(c,r)?BGH_REQUEST:BGH_UNAVAILABLE);assert(s.blocked==!bgh_action_id(c,r));
             TAP(BGH_DOWN,r+1<bgh_row_counts[c]?BGH_MOVE:BGH_NONE);
         }
         unsigned last=s.row;TAP(BGH_RIGHT,BGH_NONE);assert(s.row==last);
@@ -43,5 +43,5 @@ int main(void){
     TAP(BGH_RIGHT,BGH_MOVE);assert(s.row==8&&bgh_menu_page(&s)==6);
     TAP(BGH_RIGHT,BGH_MOVE);assert(s.row==16);TAP(BGH_RIGHT,BGH_MOVE);assert(s.row==24);
     TAP(BGH_RIGHT,BGH_NONE);TAP(BGH_LEFT,BGH_MOVE);assert(s.row==16);
-    puts("Menu state tests passed: 8 categories, all catalogue rows, pagination, unavailable-only actions, repeat, disconnect and reset");return 0;
+    puts("Menu state tests passed: 8 categories, all catalogue rows, pagination, fixed refill and unavailable actions, repeat, disconnect and reset");return 0;
 }

@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Targeted read-only diagnostic, not an active cheat backend.
+ * Targeted diagnostic and three fixed, experimental refill operations.
  * PS5 process enumeration/API declaration adapted from ps5-payload-dev/sdk
  * v0.42 samples/ps/main.c, Copyright (C) 2023 John Törnblom, GPL-3.0-or-later.
  */
@@ -20,6 +20,9 @@
 #include <stddef.h>
 #include "probe_core.h"
 #include "game_read_probe.h"
+#ifdef BGH_EMBEDDED_PROBE
+#include "game_write_probe.h"
+#endif
 #include <ps5/mdbg.h>
 #include "pad_bridge.h"
 #include "probe_worker.h"
@@ -125,7 +128,7 @@ static int mono_ms(uint64_t *ms);
 struct pad_probe { int fd; unsigned packets, rejected, errors, combos; uint64_t since; };
 static void toast(const char *message){
     struct {char reserved[45];char message[3075];} req={0};
-    snprintf(req.message,sizeof req.message,"bawertL Zelda ELF Probe V0.2.0\n%s",message);
+    snprintf(req.message,sizeof req.message,"bawertL Zelda ELF Probe V0.2.1\n%s",message);
     int rc=sceKernelSendNotificationRequest(0,&req,sizeof req,0);
     report("NOTIFY rc=0x%x message=%s\n",(unsigned)rc,message);
 }
@@ -158,11 +161,11 @@ static void pad_tick(struct pad_probe *p,unsigned elapsed){
         if(nsrc<sizeof source||source.sin_family!=AF_INET||source.sin_addr.s_addr!=htonl(INADDR_LOOPBACK)||source.sin_port!=htons(BGH_OVERLAY_PORT)||mono_ms(&now)!=0||!bgh_event_valid(buf,(size_t)n,now,p->since)){
             p->rejected++;continue;
         }
-        p->combos++;report("MENU OPEN EVENT t=%us RIGHT+R3; UI widgets created/shown by companion; visual confirmation required; no cheats active\n",elapsed);if(p->combos==1)toast("ELF menu opened (UI diagnostic). RIGHT + R3. No cheats active.");
+        p->combos++;report("MENU OPEN EVENT t=%us RIGHT+R3; UI widgets created/shown by companion; visual confirmation required; activation is separate\n",elapsed);if(p->combos==1)toast("ELF menu opened. TEST rows are experimental; see notifications.");
     }
 }
-/* Only this bounded diagnostic uses SDK copyout. No writes or fallback to
- * guessed kernel offsets, privilege changes of our own, or remote calls. */
+/* Shared bounded copyout; no fallback to guessed kernel offsets,
+ * manual privilege changes or remote native calls. */
 static int game_read_disabled;
 static unsigned game_samples;
 #define BGH_GAME_SAMPLE_CAP 4u
@@ -193,7 +196,7 @@ static void probe_game(const struct observed *target,const struct vm_region *map
     struct bgh_game_sample sample=bgh_read_game(&ctx);
     int same=confirm_target(target,check);free(check);
     if(!same){report("GAME_READ discarded target changed during sample calls=%u bytes=%u\n",ctx.calls,ctx.bytes);return;}
-    report("GAME_READ END t=%us pid=%d result=%s age_status=%s loading_status=%s event_status=%s age_child_candidate=%d loading_candidate=%d event_active_candidate=%d layout_consistent=%d calls=%u bytes=%u sdk_rc=%d disabled=%d guest_build=UNVERIFIED cheats=LOCKED\n",elapsed,(int)pid,bgh_read_name(sample.result),bgh_read_name(sample.age_result),bgh_read_name(sample.loading_result),bgh_read_name(sample.event_result),sample.age,sample.loading,sample.event_active,sample.coherent,ctx.calls,ctx.bytes,ctx.backend_rc,game_read_disabled);
+    report("GAME_READ END t=%us pid=%d result=%s age_status=%s loading_status=%s event_status=%s age_child_candidate=%d loading_candidate=%d event_active_candidate=%d layout_consistent=%d calls=%u bytes=%u sdk_rc=%d disabled=%d guest_build=UNVERIFIED refill_gate=SEPARATE\n",elapsed,(int)pid,bgh_read_name(sample.result),bgh_read_name(sample.age_result),bgh_read_name(sample.loading_result),bgh_read_name(sample.event_result),sample.age,sample.loading,sample.event_active,sample.coherent,ctx.calls,ctx.bytes,ctx.backend_rc,game_read_disabled);
 }
 /* VM mapping metadata first; optional candidate data sampling only on a
  * complete parsed map and a uniquely identified target. */
@@ -289,10 +292,10 @@ static int observe_init(struct probe_observer *s){
 static void observe_finish(struct probe_observer *s,unsigned elapsed){
     if(s->finished)return;
     pad_release(&s->pad);
-    report("GAME_READ SUMMARY samples=%u cap=%u disabled=%d guest_build=UNVERIFIED cheats=LOCKED\n",game_samples,BGH_GAME_SAMPLE_CAP,game_read_disabled);
+    report("GAME_READ SUMMARY samples=%u cap=%u disabled=%d guest_build=UNVERIFIED refill_gate=SEPARATE\n",game_samples,BGH_GAME_SAMPLE_CAP,game_read_disabled);
     report("TIMING snapshot_samples=%u total_ms=%" PRIu64 " max_ms=%" PRIu64 " mean_ms=%.2f; excludes VM and pad calls\n",s->timed_scans,s->scan_ms_total,s->scan_ms_max,s->timed_scans?(double)s->scan_ms_total/s->timed_scans:0.0);
     report("SUMMARY unique_observations=%u last_candidates=%u bridge_packets=%u bridge_errors=%u bridge_rejected=%u combos=%u\n",s->ever_unique,s->candidate_count,s->pad.packets,s->pad.errors,s->pad.rejected,s->pad.combos);
-    report("END observation t=%us scans=%u errors=%u last_strong=%u last_weak=%u; %s; no target modified or activated; overlay remains resident\n",elapsed,s->scans,s->errors,s->strong,s->weak,s->have?"metadata and bounded read candidates only":"no successful snapshot");
+    report("END observation t=%us scans=%u errors=%u last_strong=%u last_weak=%u; %s; observer itself does not write; overlay remains resident\n",elapsed,s->scans,s->errors,s->strong,s->weak,s->have?"metadata and bounded read candidates only":"no successful snapshot");
     free(s->prev);free(s->curr);s->prev=s->curr=NULL;s->result=s->have?0:2;s->finished=1;
 }
 static void observe_scan(struct probe_observer *s,unsigned elapsed){
@@ -324,7 +327,7 @@ static void observe_scan(struct probe_observer *s,unsigned elapsed){
                 pad_release(&s->pad);s->selected=*candidate;s->selected_valid=1;s->map_attempts=0;s->next_map=elapsed;s->target_since=elapsed;
                 s->ever_unique++;
                 report("TARGET UNIQUE t=%us pid=%d title=%s cmd=%s; metadata only\n",elapsed,(int)s->selected.pid,s->selected.title,s->selected.cmd);
-                if(!s->announced){s->announced=1;toast("Zelda process detected. Diagnostic only; no cheats active.");}
+                if(!s->announced){s->announced=1;toast("Zelda process detected. Refill tests are off until requested.");}
             }
             if(s->map_attempts<sizeof map_offsets/sizeof map_offsets[0]&&elapsed>=s->next_map){
                 probe_maps(s->selected.pid,elapsed,&s->selected);s->map_attempts++;
@@ -378,14 +381,14 @@ static void open_probe_log(void){
     if(fd>=0){logfile=fdopen(fd,"w");if(!logfile)close(fd);}
     report("bawertL Zelda ELF Probe v%s\n",BGH_PROBE_VERSION);
     if(logfile)report("log=%s\n",path);else report("log unavailable; stdout only\n");
-    report("Diagnostic only: process/VM metadata and bounded read-only guest data candidates; no game writes, commands, save or eboot modification. Existing overlay system UI hooks unchanged.\n");
+    report("Experimental: bounded read candidates and explicit fixed refill requests; no code or save file writes. Existing overlay system UI hooks unchanged.\n");
     probe_image();
 }
 #ifndef BGH_EMBEDDED_PROBE
 static void close_probe_log(void){if(logfile){fclose(logfile);logfile=NULL;}}
 #endif
 #ifdef BGH_EMBEDDED_PROBE
-/* Independent, bounded lifecycle monitor. No VM scans or notifications here.
+/* Independent, bounded lifecycle monitor. Refill operations run separately.
  * Separate port from diagnostic events; runs even after observe_finish(). */
 static struct probe_observer embedded;
 static struct observed *watch_list;
@@ -393,6 +396,103 @@ static struct observed watch_target;
 static uint64_t watch_last,watch_session;
 static int watch_started,watch_fd=-1;
 static unsigned watch_errors,watch_socket_errors;
+static uint64_t active_until[BGH_ACTION_COUNT+1], action_last, action_session, refill_last;
+static unsigned refill_cursor, action_rejected;
+static int active_first[BGH_ACTION_COUNT+1],write_disabled;
+static void clear_actions(void){memset(active_until,0,sizeof active_until);memset(active_first,0,sizeof active_first);action_last=0;refill_last=0;refill_cursor=0;}
+/* Snapshot immediately before resolving a requested refill, not a stale VM map
+ * from startup. Reject a malformed/incomplete response rather than extrapolate. */
+static struct vm_region *action_maps(pid_t pid,size_t *count){
+    *count=0;int mib[4]={CTL_KERN,KERN_PROC,KERN_PROC_VMMAP,pid};
+    for(unsigned attempt=0;attempt<3;attempt++){
+        size_t n=0;if(sysctl(mib,4,NULL,&n,NULL,0)!=0){if(errno==ENOMEM)continue;return NULL;}
+        size_t cap=vm_capacity(n);if(!cap)return NULL;
+        unsigned char *buf=malloc(cap);if(!buf)return NULL;size_t used=cap;
+        if(sysctl(mib,4,buf,&used,NULL,0)!=0){int e=errno;free(buf);if(e==ENOMEM)continue;return NULL;}
+        if(!used||used>cap){free(buf);return NULL;}
+        struct vm_region *maps=calloc(BGH_READ_MAP_CAP,sizeof *maps);if(!maps){free(buf);return NULL;}
+        size_t pos=0;int valid=1;
+        while(pos<used){
+            struct kinfo_vmentry k={0};const size_t min=offsetof(struct kinfo_vmentry,kve_protection)+sizeof k.kve_protection;
+            if(used-pos<sizeof k.kve_structsize){valid=0;break;}
+            memcpy(&k.kve_structsize,buf+pos,sizeof k.kve_structsize);
+            if(k.kve_structsize<=0||!record_ok(used-pos,(size_t)k.kve_structsize,min)){valid=0;break;}
+            size_t len=(size_t)k.kve_structsize;memcpy(&k,buf+pos,len<sizeof k?len:sizeof k);pos+=len;
+            if(k.kve_end<=k.kve_start){valid=0;break;}
+            if((k.kve_protection&1u)&&k.kve_end>BGH_HOST_BASE&&k.kve_start<BGH_HOST_BASE+BGH_GUEST_LIMIT){
+                if(*count>=BGH_READ_MAP_CAP){valid=0;break;}
+                maps[(*count)++]=(struct vm_region){.start=k.kve_start,.end=k.kve_end,.prot=(unsigned)k.kve_protection,.type=k.kve_type};
+            }
+        }
+        free(buf);if(valid&&*count)return maps;free(maps);*count=0;return NULL;
+    }return NULL;
+}
+static int game_copyin(void *opaque,uint64_t addr,const void *data,size_t size){
+    pid_t pid=*(const pid_t*)opaque;
+    if(write_disabled||game_read_disabled||pid<=0||pid==getpid()||(size!=4&&size!=8))return -1;
+    return mdbg_copyin(pid,data,(intptr_t)addr,size);
+}
+static void action_notice(unsigned id,const char *status){char msg[160];snprintf(msg,sizeof msg,"%s: %s",bgh_cheat_name(id),status);toast(msg);}
+static void refill_tick(uint64_t now){
+    if(!watch_session||!watch_list)return;
+    if(write_disabled||game_read_disabled){
+        int had=0;for(unsigned i=1;i<=BGH_ACTION_COUNT;i++)if(active_until[i])had=1;
+        if(had){clear_actions();report("REFILL ALL OFF: SDK read/write disabled\n");toast("All refill tests OFF: SDK backend disabled");}
+        return;
+    }
+    if(refill_last&&now>=refill_last&&now-refill_last<1000u)return;
+    for(unsigned i=1;i<=BGH_ACTION_COUNT;i++)if(active_until[i]&&now>=active_until[i]){active_until[i]=0;active_first[i]=0;report("REFILL EXPIRED id=%u\n",i);action_notice(i,"test expired (OFF)");}
+    unsigned id=0;
+    for(unsigned n=0;n<BGH_ACTION_COUNT;n++){refill_cursor=refill_cursor%BGH_ACTION_COUNT+1;if(active_until[refill_cursor]){id=refill_cursor;break;}}
+    if(!id)return;
+    refill_last=now;int first=active_first[id];active_first[id]=0;
+    const struct observed expected=watch_target;pid_t pid=expected.pid;
+    const char *why=NULL;struct vm_region *maps=NULL;size_t count=0;
+    struct bgh_read_context c={.copyout=game_copyout,.opaque=&pid,.max_calls=512,.max_bytes=16384};
+    struct bgh_refill_plan a={0},b={0};int rc=0,attempted=0;
+    if(first)report("REFILL BEGIN id=%u name=%s pid=%d session=%" PRIu64 " expected_profile=%s\n",id,bgh_cheat_name(id),(int)pid,watch_session,BGH_EXPECTED_BUILD);
+    if(!confirm_target(&expected,watch_list)){why="target_changed_before";goto finish;}
+    maps=action_maps(pid,&count);if(!maps){why="vm_snapshot_failed";goto finish;}
+    c.maps=maps;c.map_count=count;
+    why=bgh_resolve_refill(&c,id,&a);if(why)goto finish;
+    if(a.current==a.capacity){if(first){report("REFILL READY id=%u current=%u capacity=%u already_full=1 no_write=1 profile=structural\n",id,a.current,a.capacity);action_notice(id,"test ON (120 s); already full, consume to test");}goto finish;}
+    why=bgh_resolve_refill(&c,id,&b);if(why)goto finish;
+    if(!bgh_same_plan(&a,&b)){why="state_changed_before_write";goto finish;}
+    if(!confirm_target(&expected,watch_list)){why="target_changed_before_write";goto finish;}
+    report("REFILL PREWRITE id=%u before=%u capacity=%u width=%u profile=structural full_build_id=UNVERIFIED\n",id,a.current,a.capacity,a.width);
+    why=bgh_commit_refill(&c,&a,game_copyin,&rc,&attempted);
+    if(attempted&&!confirm_target(&expected,watch_list))why="target_changed_after_write";
+    if(!why){report("REFILL READBACK OK id=%u before=%u after=%u sdk_rc=%d calls=%u bytes=%u; in_game_effect_unverified\n",id,a.current,a.capacity,rc,c.calls,c.bytes);if(first)action_notice(id,"test ON; refill readback OK; check game");}
+finish:
+    free(maps);
+    if(why&&!attempted&&!game_read_disabled&&(!strcmp(why,"state_changed_before_write")||!strcmp(why,"current_changed_before_write"))){
+        report("REFILL DEFER id=%u reason=%s no_write=1\n",id,why);
+        if(first)action_notice(id,"test ON; value changing, retrying while active");
+        return;
+    }
+    if(why){
+        report("REFILL STOP id=%u reason=%s attempted=%d sdk_write_rc=%d sdk_read_rc=%d calls=%u bytes=%u\n",id,why,attempted,rc,c.backend_rc,c.calls,c.bytes);
+        if(attempted||game_read_disabled){write_disabled=1;clear_actions();report("REFILL ALL OFF: backend/write uncertainty; restart payload to retry\n");}
+        else{active_until[id]=0;active_first[id]=0;}
+        char msg[110];snprintf(msg,sizeof msg,"OFF: %s (see probe log)",why);action_notice(id,msg);
+    }
+}
+static void action_tick(void){
+    uint64_t now=0;if(watch_fd<0||mono_ms(&now)!=0)return;
+    if(action_session!=watch_session){clear_actions();action_session=watch_session;report("REFILL session reset; all tests OFF\n");}
+    for(unsigned n=0;n<8;n++){
+        unsigned char b[BGH_ACTION_SIZE+1];struct sockaddr_in source={0};socklen_t sn=sizeof source;
+        ssize_t got=recvfrom(watch_fd,b,sizeof b,MSG_DONTWAIT,(struct sockaddr*)&source,&sn);
+        if(got<0)break;
+        unsigned id=0;
+        if(sn>=sizeof source&&source.sin_family==AF_INET&&source.sin_addr.s_addr==htonl(INADDR_LOOPBACK)&&source.sin_port==htons(BGH_OVERLAY_PORT))id=bgh_action_accept(b,(size_t)got,now,watch_session,&action_last);
+        if(!id){if(++action_rejected<=10)report("REFILL REQUEST rejected invalid/stale/local endpoint\n");continue;}
+        if(active_until[id]&&now<active_until[id]){active_until[id]=0;active_first[id]=0;report("REFILL OFF id=%u user\n",id);action_notice(id,"OFF");continue;}
+        if(write_disabled||game_read_disabled){report("REFILL REQUEST refused backend disabled id=%u\n",id);action_notice(id,"OFF: backend disabled; see log");continue;}
+        active_until[id]=now+BGH_WRITE_TEST_MS;active_first[id]=1;report("REFILL REQUEST id=%u accepted; test armed, not executed\n",id);
+    }
+    refill_tick(now);
+}
 /* The bound source socket is also the process-lifetime singleton lease.
  * No SO_REUSEADDR/SO_REUSEPORT: a concurrent second controller must stop
  * BEFORE upstream logging, injection or sender setup. The OS releases it on exit.
@@ -400,10 +500,10 @@ static unsigned watch_errors,watch_socket_errors;
 int bgh_probe_claim(void){
     if(watch_fd>=0)return 1;
     int fd=socket(AF_INET,SOCK_DGRAM,0);
-    if(fd<0){report("BGH020 START REFUSED: socket errno=%d\n",errno);return 0;}
+    if(fd<0){report("BGH021 START REFUSED: socket errno=%d\n",errno);return 0;}
     struct sockaddr_in a={0};a.sin_family=AF_INET;a.sin_port=htons(BGH_STATUS_SOURCE_PORT);a.sin_addr.s_addr=htonl(INADDR_LOOPBACK);
     if(bind(fd,(const struct sockaddr *)&a,sizeof a)!=0){
-        int e=errno;close(fd);report("BGH020 START REFUSED: watchdog source port %u unavailable errno=%d\n",BGH_STATUS_SOURCE_PORT,e);return 0;
+        int e=errno;close(fd);report("BGH021 START REFUSED: watchdog source port %u unavailable errno=%d\n",BGH_STATUS_SOURCE_PORT,e);return 0;
     }
     watch_fd=fd;return 1;
 }
@@ -418,7 +518,7 @@ static void watch_tick(void){
     }else if(++watch_errors<=5)report("WATCH scan failed; inactive\n");
     uint64_t old=watch_session;
     if(matches!=1)watch_session=0;
-    else if(!watch_session||!same_identity(&watch_target,target)){
+    else if(!watch_session||!same_identity(&watch_target,target)||watch_target.app_id!=target->app_id){
         watch_target=*target;watch_session=now?now:1;
     }
     if(old!=watch_session)report("WATCH target session=%" PRIu64 " matches=%u pid=%d\n",watch_session,matches,watch_session?(int)watch_target.pid:0);
@@ -433,14 +533,16 @@ void bgh_probe_start(void){
     worker_started=1;
     open_probe_log();
     report("SINGLE ELF: observer and overlay controller share existing main loop; no new thread or process\n");
-    report("BGH020 singleton source port %u claimed before upstream worker\n",BGH_STATUS_SOURCE_PORT);
+    report("BGH021 singleton source port %u claimed before upstream worker\n",BGH_STATUS_SOURCE_PORT);
     report("WATCH persistent target gate 1 Hz; process metadata only, not foreground or guest build proof; verbose diagnostic ends after 120s\n");
+    report("REFILL tests: Health, Magic, Bombs; off by default; 120 s per activation; structural profile checks; no full build-ID proof\n");
     (void)observe_init(&embedded);
 }
 void bgh_probe_tick(void){
     if(!worker_started)return;
     watch_tick();
     if(!embedded.finished)observe_step(&embedded);
+    action_tick();
     /* Keep log open for sparse lifecycle transitions after diagnostic window. */
 }
 #else

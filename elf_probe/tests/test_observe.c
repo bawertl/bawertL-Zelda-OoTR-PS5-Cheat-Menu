@@ -20,12 +20,17 @@ static unsigned ticks, notices, map_calls, path_calls;
 static int scenario, map_failure, source_fd=-1;
 static unsigned guest_copy_calls,guest_copy_mode;
 int mdbg_copyout(pid_t pid,intptr_t addr,void *buf,size_t len){
-    assert(pid==1234);assert((uint64_t)addr==BGH_HOST_BASE+BGH_GAMEDATA_SLOT&&len==8);
+    assert(pid==1234);
+#ifdef TEST_EMBEDDED
+    if(guest_copy_mode==3){assert((uint64_t)addr==BGH_HOST_BASE+BGH_MAIN&&len==8);guest_copy_calls++;memset(buf,0,len);return 0;}
+#endif
+    assert((uint64_t)addr==BGH_HOST_BASE+BGH_GAMEDATA_SLOT&&len==8);
     guest_copy_calls++;
     if(guest_copy_mode==1)return -1;
     if(guest_copy_mode==2&&guest_copy_calls==2)scenario=1;
     memset(buf,0,len);return 0;
 }
+int mdbg_copyin(pid_t pid,const void *buf,intptr_t addr,size_t len){(void)pid;(void)buf;(void)addr;(void)len;assert(!"unexpected write");return -1;}
 #ifdef TEST_EMBEDDED
 static int watch_dst=-1, hide_target=0;
 #endif
@@ -143,6 +148,32 @@ int main(void){
     reset();ticks=40;scenario=0;
     for(unsigned i=0;i<BGH_GAME_SAMPLE_CAP+2;i++)probe_game(&expected,&map,1,2);
     assert(game_samples==BGH_GAME_SAMPLE_CAP&&guest_copy_calls==BGH_GAME_SAMPLE_CAP*2);
+#ifdef TEST_EMBEDDED
+    /* Real post-observation request path. Synthetic main header mismatches:
+     * request is delivered but does not permit any write. Test toggle, expiry,
+     * target-session change, and rejection of an unexpected source endpoint. */
+    reset();scenario=0;map_failure=0;write_disabled=0;clear_actions();
+    ticks=4000;watch_started=0;watch_session=0;action_session=0;
+    watch_tick();assert(watch_session);action_tick();
+    struct sockaddr_in d={0};d.sin_family=AF_INET;d.sin_addr.s_addr=htonl(INADDR_LOOPBACK);d.sin_port=htons(BGH_STATUS_SOURCE_PORT);
+    unsigned char command[BGH_ACTION_SIZE];uint64_t ms=(uint64_t)ticks*50;
+    bgh_action_encode(command,ms,watch_session,BGH_MAGIC);
+    int badsrc=socket(AF_INET,SOCK_DGRAM,0);assert(badsrc>=0);assert(sendto(badsrc,command,sizeof command,0,(struct sockaddr*)&d,sizeof d)==sizeof command);close(badsrc);
+    action_tick();assert(!active_until[BGH_MAGIC]&&!guest_copy_calls);
+    guest_copy_mode=3;assert(sendto(source_fd,command,sizeof command,0,(struct sockaddr*)&d,sizeof d)==sizeof command);
+    action_tick();assert(!active_until[BGH_MAGIC]&&guest_copy_calls==2&&!write_disabled);
+    ticks++;ms=(uint64_t)ticks*50;bgh_action_encode(command,ms,watch_session,BGH_HEALTH);
+    assert(sendto(source_fd,command,sizeof command,0,(struct sockaddr*)&d,sizeof d)==sizeof command);action_tick();assert(active_until[BGH_HEALTH]);
+    ticks++;ms=(uint64_t)ticks*50;bgh_action_encode(command,ms,watch_session,BGH_HEALTH);
+    assert(sendto(source_fd,command,sizeof command,0,(struct sockaddr*)&d,sizeof d)==sizeof command);action_tick();assert(!active_until[BGH_HEALTH]);
+    active_until[BGH_BOMBS]=ms;refill_last=0;action_tick();assert(!active_until[BGH_BOMBS]);
+    active_until[BGH_MAGIC]=ms+10000;hide_target=1;ticks+=20;watch_tick();action_tick();assert(!watch_session&&!active_until[BGH_MAGIC]);hide_target=0;
+    puts("Post-observation local request, rejected endpoint/profile, user OFF, expiry and target-session cancellation passed");
+#endif
     close(source_fd);
-    puts("Mock scenarios passed: unique target/valid local event/one-shot, ambiguity, invalid or absent event, VM retry/malformed record");return 0;
+    puts("Mock scenarios passed: unique target, valid local event, ambiguity, VM retry/malformed record"
+#ifdef TEST_EMBEDDED
+    ", post-observation request, rejection, OFF, expiry, target cancellation"
+#endif
+    );return 0;
 }
