@@ -1,8 +1,8 @@
-name: Zelda ELF Probe V0.1.5 (experimental)
+name: Zelda ELF Probe V0.1.6 (experimental)
 on:
   workflow_dispatch:
   push:
-    branches: [elf-probe-v0.1.5]
+    branches: [elf-probe-v0.1.6]
     paths: ['elf_probe/**', '.github/workflows/zelda-elf-probe.yml']
 permissions:
   contents: read
@@ -16,38 +16,12 @@ jobs:
           persist-credentials: false
       - name: Install build tools
         run: sudo apt-get update && sudo apt-get install -y clang-18 lld-18 unzip cmake meson pkg-config python3-pyelftools xxd wget
-      - name: Host diagnostic tests
-        run: |
-          for compiler in gcc clang-18; do
-            "$compiler" -std=c11 -Wall -Wextra -Werror elf_probe/tests/test_core.c -o /tmp/test_core
-            /tmp/test_core
-            "$compiler" -std=c11 -Wall -Wextra -Werror elf_probe/tests/test_bridge.c -o /tmp/test_bridge
-            /tmp/test_bridge
-            "$compiler" -std=c11 -Wall -Wextra -Werror elf_probe/tests/test_menu.c -o /tmp/test_menu
-            /tmp/test_menu
-            "$compiler" -std=c11 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Werror -Ielf_probe/tests/mock elf_probe/tests/test_observe.c -o /tmp/test_observe
-            /tmp/test_observe > /tmp/test_observe.log
-            tail -1 /tmp/test_observe.log
-          done
-          for compiler in g++ clang++-18; do
-            "$compiler" -std=c++17 -Wall -Wextra -Werror elf_probe/tests/test_menu_renderer.cpp -o /tmp/test_menu_renderer
-            /tmp/test_menu_renderer
-          done
-          python3 elf_probe/tests/test_patch.py
-      - name: Download and verify SDK v0.42 for diagnostic receiver
-        run: |
-          curl --fail --location --retry 3 -o /tmp/sdk42.zip https://github.com/ps5-payload-dev/sdk/releases/download/v0.42/ps5-payload-sdk.zip
-          echo '8cfbc7cd5811e719eb4f0c47eea668d3dc7b40bc8ab11c4a5031d40c23ec02da  /tmp/sdk42.zip' | sha256sum -c -
-          sudo unzip -q /tmp/sdk42.zip -d /opt
-          test -f /opt/ps5-payload-sdk/toolchain/prospero.mk
-      - name: Build receiver
+      - name: Host diagnostic and combined-loop tests
         env:
-          PS5_PAYLOAD_SDK: /opt/ps5-payload-sdk
-        run: |
-          make -C elf_probe
-          mkdir -p test-output
-          cp elf_probe/bawertL_Zelda_ELF_Probe_V0.1.5.elf test-output/
-      - name: Fetch pinned original overlay and apply narrow diagnostic patch
+          CC_CLANG: clang-18
+          CXX_CLANG: clang++-18
+        run: bash elf_probe/tests/run_host_tests.sh
+      - name: Fetch pinned original overlay and integrate diagnostic worker
         run: |
           git clone --quiet --depth 1 --branch v1.0.1 https://github.com/erickdavestech/ps5-dualsense-overlay.git /tmp/bgh-overlay
           test "$(git -C /tmp/bgh-overlay rev-parse HEAD)" = e1de419707860a8da01d3604b0b5632771159756
@@ -59,7 +33,6 @@ jobs:
         run: |
           curl --fail --location --retry 3 -o /tmp/sdk43.zip https://github.com/ps5-payload-dev/sdk/releases/download/v0.43/ps5-payload-sdk.zip
           echo 'a9cc9929f21b2b2c5d5b309f3bab4997067c45281c0622cf4838b1aecba66fcb  /tmp/sdk43.zip' | sha256sum -c -
-          sudo rm -rf /opt/ps5-payload-sdk
           sudo unzip -q /tmp/sdk43.zip -d /opt
           test -x /opt/ps5-payload-sdk/bin/prospero-cmake
           mkdir -p /tmp/bgh-overlay/.deps
@@ -68,33 +41,36 @@ jobs:
           test "$(git -C /tmp/bgh-overlay/.deps/etahen rev-parse HEAD)" = d47f99bd37f349ae59b3c4b66e09e93ba69f56cd
           git clone --quiet --depth 1 --branch v0.20 https://github.com/ps5-payload-dev/shsrv.git /tmp/bgh-overlay/.deps/shsrv
           test "$(git -C /tmp/bgh-overlay/.deps/shsrv rev-parse HEAD)" = 6f320637d56d344a0e7797753099e33238bbf146
-      - name: Build modified overlay using its original build script and verifier
+      - name: Build combined ELF using upstream build script and verifier
         env:
           PS5_PAYLOAD_SDK: /opt/ps5-payload-sdk
         run: |
           cd /tmp/bgh-overlay
           bash scripts/ps5_source_build.sh
-          grep -aFq 'BGH015C1' dist/Common_FPS_ShellUI_v1.2.1.elf
-          grep -aFq 'BGH015C1' dist/Common_FPS_PS5_v1.2.1.elf
-          grep -aFq 'id_bgh015_base' dist/Common_FPS_ShellUI_v1.2.1.elf
-          grep -aFq 'id_bgh015_detail' dist/Common_FPS_ShellUI_v1.2.1.elf
-      - name: Prepare test artifacts and corresponding source references
+          grep -aFq 'BGH016C1' dist/Common_FPS_ShellUI_v1.2.1.elf
+          grep -aFq 'BGH016C1' dist/Common_FPS_PS5_v1.2.1.elf
+          grep -aFq 'id_bgh016_base' dist/Common_FPS_ShellUI_v1.2.1.elf
+          grep -aFq 'id_bgh016_detail' dist/Common_FPS_ShellUI_v1.2.1.elf
+      - name: Prepare single-ELF artifact and corresponding source references
         run: |
-          cp /tmp/bgh-overlay/dist/Common_FPS_PS5_v1.2.1.elf test-output/bawertL_DualSense_Bridge_V0.1.5.elf
+          mkdir -p test-output/source
+          cp /tmp/bgh-overlay/dist/Common_FPS_PS5_v1.2.1.elf test-output/bawertL_Zelda_ELF_Probe_V0.1.6.elf
           cp elf_probe/README.md test-output/TEST_README.md
           cp /tmp/bgh-overlay/LICENSE test-output/OVERLAY_LICENSE.txt
-          # Include the exact modifications and source pin with the experimental binaries.
-          mkdir -p test-output/source
-          cp elf_probe/patch_overlay.py elf_probe/pad_bridge.h elf_probe/menu_state.h elf_probe/menu_assets.h elf_probe/menu_renderer.inc elf_probe/generate_menu_assets.py test-output/source/
+          # The internal renderer is embedded by upstream; never distribute a separate ELF here.
+          cp elf_probe/patch_overlay.py elf_probe/main.c elf_probe/probe_worker.h elf_probe/probe_core.h elf_probe/pad_bridge.h elf_probe/menu_state.h elf_probe/menu_assets.h elf_probe/menu_renderer.inc elf_probe/generate_menu_assets.py test-output/source/
           git -C /tmp/bgh-overlay diff > test-output/source/overlay-v1.0.1-bawertL.patch
-          printf '%s\n' 'Overlay: https://github.com/erickdavestech/ps5-dualsense-overlay/tree/e1de419707860a8da01d3604b0b5632771159756' 'Modified overlay source: apply supplied patch script with its four companion source files to that commit.' 'Receiver: this repository at the GitHub Actions run commit.' "Receiver commit: $GITHUB_SHA" > test-output/source/SOURCES.txt
+          printf '%s\n' 'Overlay: https://github.com/erickdavestech/ps5-dualsense-overlay/tree/e1de419707860a8da01d3604b0b5632771159756' 'Modified source: run supplied patch_overlay.py with companion sources against that exact commit.' 'Project sources: this repository at the GitHub Actions run commit.' "Project commit: $GITHUB_SHA" > test-output/source/SOURCES.txt
           cd test-output
-          readelf -h -l -d bawertL_Zelda_ELF_Probe_V0.1.5.elf
-          readelf -h -l -d bawertL_DualSense_Bridge_V0.1.5.elf
+          test "$(find . -type f -name '*.elf' | wc -l)" -eq 1
+          readelf -h -l -d bawertL_Zelda_ELF_Probe_V0.1.6.elf
+          grep -aFq 'SINGLE ELF: observer and overlay controller share existing main loop' bawertL_Zelda_ELF_Probe_V0.1.6.elf
+          grep -aFq 'MENU OPEN EVENT' bawertL_Zelda_ELF_Probe_V0.1.6.elf
+          grep -aFq 'BGH016C1' bawertL_Zelda_ELF_Probe_V0.1.6.elf
           sha256sum *.elf > SHA256.txt
           cat SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: bawertL_Zelda_ELF_Probe_V0.1.5_TEST
+          name: bawertL_Zelda_ELF_Probe_V0.1.6_TEST
           path: test-output/
           if-no-files-found: error
