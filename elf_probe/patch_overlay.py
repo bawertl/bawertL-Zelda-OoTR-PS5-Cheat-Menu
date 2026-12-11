@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Apply V0.1.6 single-start diagnostics to the exact DualSense Overlay v1.0.1 source.
+"""Apply V0.1.7 single-start diagnostics to the exact DualSense Overlay v1.0.1 source.
 Retain its original loader, controller read path, system hooks and offsets.
 """
 import argparse
@@ -8,7 +8,7 @@ from pathlib import Path
 
 REL = Path('src/ps5/shellui_payload/commonfps_shellui.cpp')
 EXPECTED = '33062f4ae5617ab856aa8edaae4ee6c37562451c'
-ADDED = ('pad_bridge.h', 'menu_state.h', 'menu_assets.h', 'menu_renderer.inc')
+ADDED = ('pad_bridge.h', 'menu_state.h', 'menu_catalog.h', 'menu_assets.h', 'menu_renderer.inc')
 CONTROLLER = Path('src/ps5/commonfps_ps5_main.cpp')
 CMAKE = Path('ps5/CMakeLists.txt')
 CONTROLLER_EXPECTED = '12ca2711c66e2a358589b2e71eaea65d4d3543cf'
@@ -29,8 +29,8 @@ def transform(text):
     replace('    s->valid = false;\n', '    s->valid = false;\n    s->bgh_connected = false;\n')
     replace('    s->buttons = buttons;\n', '    s->bgh_connected = true;\n    s->buttons = buttons;\n')
     replace('void release_all_sprite_handles(MonoObject* root) {\n', 'void bgh_menu_remove(MonoObject* root);\n\nvoid release_all_sprite_handles(MonoObject* root) {\n    bgh_menu_remove(root);\n')
-    replace('        "id_pad_touch",\n', '        "id_pad_touch",\n        "id_bgh016_base",\n        "id_bgh016_selection",\n        "id_bgh016_detail",\n')
-    # Strict return is opt-in only for our three new sprites. Original calls
+    replace('        "id_pad_touch",\n', '        "id_pad_touch",\n        "id_bgh017_base",\n        "id_bgh017_selection",\n        "id_bgh017_detail",\n        "id_bgh017_row",\n        "id_bgh017_blocked",\n')
+    # Strict return is opt-in only for our own menu sprites. Original calls
     # retain the upstream default behavior.
     replace('    const char* uri) {\n\n    MonoClass* klass = mono_class_from_name_(\n        g_pui_image,\n        "Sce.PlayStation.PUI.UI2",\n        "ImageBox");', '    const char* uri, bool bgh_strict = false) {\n\n    MonoClass* klass = mono_class_from_name_(\n        g_pui_image,\n        "Sce.PlayStation.PUI.UI2",\n        "ImageBox");')
     replace('             name, ok, static_cast<void*>(exception), uri);\n    return box;', '             name, ok, static_cast<void*>(exception), uri);\n    return (!bgh_strict || (ok && !exception)) ? box : nullptr;')
@@ -42,6 +42,16 @@ def transform(text):
     }
     bgh_menu_update(root,p.bgh_connected ? 1 : 0,p.buttons);
 ''')
+    # Hide the controller at creation; the existing hidden widgets and assets
+    # retain the validated upstream lifecycle and renderer verifier markers.
+    # The pad_read call and menu update remain independent of sprite visibility.
+    replace('true, kBaseOpacity);', 'false, kBaseOpacity);')
+    replace('w, h, true, kSpriteOpacity);', 'w, h, false, kSpriteOpacity);')
+    # Do not execute the old per-frame controller painting at all. Retain its
+    # source for provenance and the original upstream helpers. Exact source
+    # hash/anchor checks in the patch driver prevent applying to other versions.
+    replace('    if (p.buttons != g_last_buttons) {',
+            '    return; // BGH017: controller graphic hidden; input retained.\n    if (p.buttons != g_last_buttons) {')
     return text
 
 def replace_once(text, old, new):

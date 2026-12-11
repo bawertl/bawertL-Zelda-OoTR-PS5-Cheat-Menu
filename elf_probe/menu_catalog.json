@@ -1,0 +1,10 @@
+[
+  {"title":"Player","subtitle":"Player abilities","icon":"person","rows":["Infinite Health","Infinite Magic","No Fall Damage","Infinite Diving","Increased Dive Depth (20)","Super Jump","Super Speed","Noclip & Fly Mode"]},
+  {"title":"Equipment & Combat","subtitle":"Inventory and combat","icon":"swords","rows":["Infinite Rupees","Infinite Bombs","Infinite Arrows","Infinite Slingshot Ammo","Maximum Wallet","100 Gold Skulltula Tokens","One Hit Kill","Damage Multiplier"]},
+  {"title":"Time Control","subtitle":"4 times of day","icon":"sun","rows":["Morning 06:00","Noon 12:00","Evening 18:00","Midnight 00:00"]},
+  {"title":"Switch Age","subtitle":"Child / Adult","icon":"arrows","rows":["Switch Age (Child / Adult)"]},
+  {"title":"Easy Mode","subtitle":"Preset","icon":"star","rows":["Easy Mode preset"]},
+  {"title":"Teleportation","subtitle":"31 destinations","icon":"pin","rows":["Kokiri Forest","Hyrule Field","Kakariko Village","Market","Hyrule Castle / Ganon","Lost Woods","Sacred Forest Meadow","Lake Hylia","Graveyard","Death Mountain Trail","Death Mountain Crater","Goron City","Zora River","Zora's Domain","Zora's Fountain","Gerudo Valley","Gerudo Fortress","Haunted Wasteland","Desert Colossus","Deku Tree","Dodongo's Cavern","Jabu-Jabu's Belly","Forest Temple","Fire Temple","Water Temple","Shadow Temple","Spirit Temple","Bottom of the Well","Ice Cavern","Gerudo Training Ground","Ganon's Castle"]},
+  {"title":"Ocarina Songs","subtitle":"One-Push-Ocarina / Epona","icon":"music","rows":["Zelda's Lullaby","Scarecrow's Song","Saria's Song","Sun's Song","Song of Time","Song of Storms","Epona's Song"]},
+  {"title":"Shop","subtitle":"19 items","icon":"bag","rows":["Deku Shield","Hylian Shield","Mirror Shield","Goron Tunic","Zora Tunic","Iron Boots","Hover Boots","Deku Sticks","Deku Nuts","Bombs","Bombchus","Arrows","Deku Seeds","Magic Beans","Kokiri Sword","Giant's Knife","Biggoron's Sword","Fairy Slingshot","Fairy Bow"]}
+]

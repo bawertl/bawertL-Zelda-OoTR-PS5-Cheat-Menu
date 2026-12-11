@@ -46,14 +46,21 @@ void draw_pad_overlay() {
     if (!root) {
         g_sprites_built = false;
     }
+    make_sprite(root, "base", 0, 0, 0, 0, 0, true, kBaseOpacity);
+    make_sprite(root, "cap", 0, 0, 0, w, h, true, kSpriteOpacity);
     if (!pad_read(&p) || !p.valid)
         return;
+    if (p.buttons != g_last_buttons) {
+        set_widget_visible(sprite,true);
+    }
 }
 '''
 result=mod.transform(fixture)
 assert result.count('#include "menu_renderer.inc"')==1
 assert 'bgh_menu_update(root,p.bgh_connected ? 1 : 0,p.buttons);' in result
 assert 'bgh_menu_remove(root);' in result and 'bgh_menu_remove(nullptr);' in result
+assert 'false, kBaseOpacity);' in result and 'w, h, false, kSpriteOpacity);' in result
+assert result.index('bgh_menu_update(root,p.bgh_connected') < result.index('return; // BGH017: controller graphic hidden') < result.index('set_widget_visible(sprite,true)')
 assert 's->bgh_connected = false;' in result and 's->bgh_connected = true;' in result
 assert 'bool bgh_strict = false' in result and '(!bgh_strict || (ok && !exception)) ? box : nullptr' in result
 assert 'another_function() {\n    if (!refresh_game_scene()) {\n    }' in result
@@ -117,7 +124,7 @@ with tempfile.TemporaryDirectory() as td:
     else:raise AssertionError('repatch accepted')
 # Validate the actual build-input PNG data (not just filenames).
 header=(root/'menu_assets.h').read_text()
-for name,w,h in [('base',900,600),('selection',400,96),('detail',900,600)]:
+for name,w,h in [('base',1080,680),('selection',502,106),('row',1028,48),('blocked',1028,42)]+[(f'page{i}',1080,680) for i in range(13)]:
     m=re.search(r'static const unsigned char bgh_png_'+name+r'\[\] = \{(.*?)\};',header,re.S)
     assert m
     data=bytes(int(v,16) for v in re.findall(r'0x([0-9a-f]{2})',m.group(1)))
@@ -130,4 +137,5 @@ for name,w,h in [('base',900,600),('selection',400,96),('detail',900,600)]:
         pos+=12+n
         if typ==b'IEND':ended=True;break
     assert ended and pos==len(data)
-print('Patch anchor fixture, hash refusal, and actual menu PNG dimensions/chunk CRCs passed')
+assert sum(len(bytes.fromhex(''.join(re.findall(r'0x([0-9a-f]{2})',m)))) for m in re.findall(r'\[\] = \{(.*?)\};',header,re.S)) <= 500000
+print('Patch fixture, hash refusal, controller hide anchors, 17 PNG dimensions/CRCs and asset byte budget passed')

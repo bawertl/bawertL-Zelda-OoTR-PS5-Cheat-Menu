@@ -1,0 +1,34 @@
+# V0.1.7 – Spielanbindung: geprüfter Stand (11.12.2026)
+
+**Keine Cheat-Ausführung in dieser Version.** Die Funktionsvorschau enthält echte Bezeichnungen aus dem bisherigen V0.3.0-Projekt, aber keine funktionsfähigen Spielaktionen. Das Menü versendet ausschließlich das bestehende lokale Ereignis beim Öffnen, niemals Cheat-Befehle. Eine Auswahl wird als gesperrt angezeigt; sie ändert keinen Spielwert.
+
+## Tatsächlich eingesehene Grundlage
+
+- Unmittelbare Basis: `bawertL_Zelda_ELF_Probe_V0.1.6_Komplettprojekt.zip` (SHA-256 `45f7dd13ac72102e8ccaa2f3f968e45407203b4921190619389e64ec1b070d17`); Stefan bestätigt eine einzelne ELF, Anzeige und Bedienung auf PS5 FW 13.60.
+- Originale V0.3.0-Quellen im `src/`-Verzeichnis des vollständigen Projekts. Die nachfolgenden Dateien sind Vorlagen, die der Installer zu einer integrierten Spielversion zusammensetzt; nicht jede ältere Funktion ist unverändert Teil der finalen Version. `BGH_V030.py`, insbesondere `release_plan`, `plan`, `manifest` und `validate_sources`, und die aufgerufene Vorgängerkette dokumentieren diese Abhängigkeit.
+- `src/bgh_v030_menu.inc`, Zeilen 166–176, 190–207, 209–251, 253 ff.: Namen, Originalgruppierung (acht Spieler- und acht Inventar/Kampfeinträge), 31 Teleportziele, vier Uhrzeiten, Shop und Okarina-Elemente. `src/bgh_v027d4_catalog.h`: 19 Shop-Artikel. Die neue englische Vorschau übernimmt deren Reihenfolge und Bezeichnungen; sie weicht bewusst in der Navigation ab (eigene Okarina- und Shop-Karten statt der sechs einzelnen Melodien auf der Hauptseite). Easy Mode ist zusätzlich zum bisherigen Zählschema der 21 Funktionen eine Sammelfunktion.
+
+## Quellcodebefunde und fehlende Voraussetzungen
+
+| Funktionsbereich | Vorlage / Nachweis | Noch nicht im ELF-Kontext verfügbar |
+|---|---|---|
+| Infinite Health / No Fall Damage | `bgh_cheats_ps5.h`, `bgh_heal`, `bgh_skip_fall`, Zeilen 177–189; `BGH_V023C.py` erzeugt zugehörige Spiel-Hooks | Identität und Lebensdauer des aktuellen Player-Objekts, authentischer Aufrufkontext; keine verifizierte externe Schreibroute |
+| Infinite Rupees / Infinite Magic | `bgh_cheats_ps5.h`, `bgh_refill` (120–131), `bgh_data_get`, `bgh_magic` (190–211) | Native Guest-Funktionen, `Ctx`, aktueller GameData-Kontext, sichere Ausführung im Spielthread. Kein belegter einzelner stabiler RAM-Wert |
+| Infinite Diving / Dive Depth | `bgh_cheats_ps5.h`, `bgh_dive_player`, `bgh_dive_limits`, `bgh_dive_depth` (214–232) | Live-Spieler- und Registerkontext, validierter Aufrufpunkt |
+| Super Jump | `bgh_cheats_ps5.h`, `bgh_move` (148 ff.) | Bewegungszustand und sichere interne Positionsänderung |
+| Super Speed / Noclip & Fly | `BGH_V027D2.py` (40–66), `bgh_v027d3_flight.h`, `bgh_v027d4_input.h` | Native Bewegungs-Hooks und aktuell gültiger Player-/Inputkontext |
+| Bombs, Arrows, Slingshot, Wallet, Tokens | `bgh_v023b_actions.h`, `BGH_V025.py`, `bgh_v025_items.h` | Native Pouch-Abfragen, Änderungen über Spielmethoden und Bestätigung des Ergebnisses |
+| One Hit Kill / Damage Multiplier | `bgh_v023c_combat.h`, `bgh23_combat_commit`; `BGH_V023C_Hooks.py` | Originaler Schadens-Transaktionskontext, richtige Empfängeridentität |
+| Time Control | `bgh_v027_time.h`, `bgh27_set_time` (5–14) | Validierter World-Kontext, native Funktion im richtigen Thread |
+| Switch Age / Teleportation | `bgh_v024_age.h`, `bgh_v023b_actions.h`, `bgh23_step` (32–43) | Native Reise-/Reload-Logik, aktueller Spielzustand und Ergebniskontrolle |
+| Easy Mode | `bgh_v025_controls.h` und spätere Änderungen in `BGH_V027.py` | Mehrere der obigen Funktionen, keine separate externe Umsetzung |
+| Ocarina Songs / Epona | `bgh_v027d4_input.h`, `bgh28_song_input`, `bgh_zelda_input` | Native Eingabepipeline und tatsächlicher Note-Ready-Zustand; das externe Lesen des Controllers ist kein Eingabeersatz |
+| Shop | `bgh_v027d4_shop.h`, `bgh30_shop_step` (16–39), `bgh_v027d4_catalog.h` | Native Inventar-API, gültiger Actor, begrenzte Mengen und verifizierte Bestandsänderung |
+
+Die belegte Controller-Erkennung in SceShellUI und das PUI-Menü beweisen keine Ausführung von Spielfunktionen in Longshot. Die originale V0.3.0 nutzt einen anderen Ausführungskontext. `bgh_zelda_step` (234 ff.) überprüft Player-Typ, Komponenten, Ressource, Ereignisse und aktiven Spielzustand, bevor Aktionen laufen. Diese Voraussetzungen fehlen der externen ELF. Ein VM-Mapping ist außerdem keine Bestätigung der enthaltenen Daten oder einer eindeutigen Spiel-Build-Signatur.
+
+## Entscheidung
+
+Eine tatsächliche erste Cheat-Funktion ist noch nicht sicher portierbar. Die Analyse bevorzugt zunächst eine nachweisbare, begrenzte Anbindung an einen bestätigten Longshot-Build mit einem eindeutigen aktiven Spielkontext; erst danach kann ein einzelner begrenzter Effekt getestet werden. Kandidat Infinite Health: vorhandene interne Vorlage ist klein und prüft bereits Player-Identität, aktuelle und maximale Gesundheit. Das ist eine Priorisierung, kein bestätigtes externes Verfahren. Es wird kein Offset geraten, kein roher Wert blind gesucht oder geändert und keine Eingabe in das Spiel eingespeist. Kein Versprechen, dass alle 21 ohne Änderung der eboot.bin erreichbar sind.
+
+Alle Spielfunktionen bleiben bis zu einem belastbaren Implementierungsnachweis gesperrt. Die ursprüngliche V0.3.0 bleibt vollständig erhalten; die Vorschau aktiviert sie nicht und verändert keine Spielstände. Die Testkombination bleibt RIGHT + R3, um sie vom installierten L3 + R3-Menü zu unterscheiden.
