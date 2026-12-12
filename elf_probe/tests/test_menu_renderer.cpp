@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Host mock of V0.4.6 renderer, not a substitute for PS5/PUI hardware testing. */
+ * Host mock of V0.4.7 renderer, not a substitute for PS5/PUI hardware testing. */
 #include "../menu_state.h"
 #include "../menu_assets.h"
 #include <cstdint>
@@ -38,7 +38,7 @@ static bool g_set_vis = true, g_set_x = true, g_set_y = true;
 static float screen_w = 1920, screen_h = 1080;
 static void log_line(const char*, ...) {}
 static bool write_file_once(const char* path, const unsigned char* bytes, unsigned len) {
-    assert(std::strncmp(path, "/Temp/bgh046_", 13) == 0);
+    assert(std::strncmp(path, "/Temp/bgh047_", 13) == 0);
     assert(len > 8 && bytes[0] == 0x89);
     if (asset_fail_once) { asset_fail_once = false; return false; }
     files++;
@@ -69,7 +69,7 @@ static float get_widget_float(MonoObject*, const char* key) {
     return !std::strcmp(key, "Width") ? screen_w : screen_h;
 }
 static MonoObject* create_imagebox(const char* name, float x, float y, float w, float h, const char* uri, bool strict) {
-    assert(strict && std::strncmp(uri, "file:///Temp/bgh046_", 19) == 0);
+    assert(strict && std::strncmp(uri, "file:///Temp/bgh047_", 19) == 0);
     assert(n_objects < 256);
     if (fail_at == n_objects + 1) return nullptr;
     auto& o = objects[n_objects++];
@@ -153,6 +153,6 @@ int main() {
 
     send_status(0);
     close(status_src); close(g_bgh_status_fd); close(dst); close(g_receiver_fd);
-    puts("V0.4.6 mock renderer passed: Player 8 toggles ON/OFF (AN/AUS), green badges, live counter");
+    puts("V0.4.7 mock renderer passed: Player 8 toggles ON/OFF (AN/AUS), green badges, live counter");
     return 0;
 }

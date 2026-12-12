@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * V0.4.6: Category 1 (Player) live AN/AUS & ON/OFF toggles with green active badge,
- * live active/total cheat counter, direct Easy Mode & Switch Age toggles,
- * and 16-item home navigation.
+ * V0.4.7: Category 1 (Player) live AN/AUS & ON/OFF green toggle badges,
+ * re-enabled Health/Magic request dispatch, and extended Player probe diagnostics
+ * for movement, fall damage, diving, jump, speed and flight/noclip.
  */
 #ifndef BGH_MENU_STATE_H
 #define BGH_MENU_STATE_H
@@ -152,6 +152,9 @@ static inline enum bgh_menu_action bgh_menu_step(struct bgh_menu_state *s, int c
             if (cat == 0u && s->row < BGH_PLAYER_ROWS) {
                 s->player_toggles[s->row] = !s->player_toggles[s->row];
                 s->blocked = 0;
+                if (s->player_toggles[s->row] && bgh_action_id(cat, s->row) != 0u) {
+                    return BGH_REQUEST;
+                }
                 return BGH_PREVIEW;
             }
             if (cat < BGH_MENU_ITEMS && bgh_action_id(cat, s->row)) { s->blocked = 0; return BGH_REQUEST; }

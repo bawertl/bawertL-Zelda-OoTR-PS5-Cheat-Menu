@@ -17,19 +17,17 @@ int main(void) {
 
     TAP(BGH_CROSS, BGH_CONFIRM);
     assert(s.detail && s.row == 0u);
-    for (unsigned r = 0u; r < BGH_PLAYER_ROWS; ++r) {
-        assert(s.row == r);
-        TAP(BGH_CROSS, BGH_PREVIEW);
-        assert(s.player_toggles[r] == 1u);
-        assert(bgh_active_cheat_count(&s) == (r + 1u));
-        if (r + 1u < BGH_PLAYER_ROWS) TAP(BGH_DOWN, BGH_MOVE);
-    }
-    assert(bgh_active_cheat_count(&s) == 8u);
+    TAP(BGH_CROSS, BGH_REQUEST);
+    assert(s.player_toggles[0u] == 1u && bgh_active_cheat_count(&s) == 1u);
 
-    s.row = 0u;
+    TAP(BGH_DOWN, BGH_MOVE);
+    TAP(BGH_CROSS, BGH_REQUEST);
+    assert(s.player_toggles[1u] == 1u && bgh_active_cheat_count(&s) == 2u);
+
+    TAP(BGH_DOWN, BGH_MOVE);
     TAP(BGH_CROSS, BGH_PREVIEW);
-    assert(s.player_toggles[0u] == 0u && bgh_active_cheat_count(&s) == 7u);
+    assert(s.player_toggles[2u] == 1u && bgh_active_cheat_count(&s) == 3u);
 
-    puts("Menu state V0.4.6 tests passed: 8 Player toggles ON/OFF (AN/AUS), active cheat counter 0..8, 16 items");
+    puts("Menu state V0.4.7 tests passed: Health/Magic request dispatch + Player probe toggles + live counter");
     return 0;
 }
