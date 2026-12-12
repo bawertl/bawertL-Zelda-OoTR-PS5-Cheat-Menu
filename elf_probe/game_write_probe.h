@@ -10,6 +10,7 @@
 #define BGH_GAME_WRITE_PROBE_H
 #include "game_read_probe.h"
 #include "pad_bridge.h"
+#include <stdio.h>
 #define BGH_MAIN UINT64_C(0x80020000)
 #define BGH_HEAP_MIN UINT64_C(0x400000000)
 #define BGH_INT_VT (BGH_MAIN+UINT64_C(0x4c20718))
