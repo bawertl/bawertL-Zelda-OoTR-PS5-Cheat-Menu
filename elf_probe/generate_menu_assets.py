@@ -7,6 +7,7 @@ from PIL import Image, ImageDraw, ImageFont
 import argparse,json,math
 ROOT=Path(__file__).parent
 CAT=json.loads((ROOT/'menu_catalog.json').read_text())
+DE={'Player': 'Spieler', 'Player abilities': 'Spielerfähigkeiten', 'Equipment & Combat': 'Ausrüstung & Kampf', 'Inventory and combat': 'Inventar und Kampf', 'Time Control': 'Zeitsteuerung', '4 times of day': '4 Tageszeiten', 'Switch Age': 'Alterswechsel', 'Child / Adult': 'Kind / Erwachsener', 'Easy Mode': 'Easy Mode', 'Preset': 'Voreinstellung', 'Teleportation': 'Teleportation', '31 destinations': '31 Ziele', 'Ocarina Songs': 'Okarina-Lieder', 'One-Push-Ocarina / Epona': 'Direktauswahl im Untermenü', 'Shop': 'Shop', '19 items': '19 Gegenstände', 'Infinite Health': 'Unendlich Leben', 'Infinite Magic': 'Unendlich Magie', 'No Fall Damage': 'Kein Fallschaden', 'Infinite Diving': 'Unendlich tauchen', 'Increased Dive Depth (20)': 'Erhöhte Tauchtiefe (20)', 'Super Jump': 'Supersprung', 'Super Speed': 'Supertempo', 'Noclip & Fly Mode': 'Noclip & Flugmodus', 'Infinite Rupees': 'Unendlich Rubine', 'Infinite Bombs': 'Unendlich Bomben', 'Infinite Arrows': 'Unendlich Pfeile', 'Infinite Slingshot Ammo': 'Unendlich Schleudermunition', 'Maximum Wallet': 'Maximaler Geldbeutel', '100 Gold Skulltula Tokens': '100 goldene Skulltula-Symbole', 'One Hit Kill': 'Ein-Treffer-Kill', 'Damage Multiplier': 'Schadensmultiplikator', 'Morning 06:00': 'Morgen 06:00', 'Noon 12:00': 'Mittag 12:00', 'Evening 18:00': 'Abend 18:00', 'Midnight 00:00': 'Mitternacht 00:00', 'Switch Age (Child / Adult)': 'Alter wechseln (Kind / Erwachsener)', 'Easy Mode preset': 'Easy Mode – Voreinstellung', 'Kokiri Forest': 'Kokiri-Wald', 'Hyrule Field': 'Hylianische Steppe', 'Kakariko Village': 'Kakariko', 'Market': 'Marktplatz', 'Hyrule Castle / Ganon': 'Schloss Hyrule / Ganon', 'Lost Woods': 'Verlorene Wälder', 'Sacred Forest Meadow': 'Heilige Lichtung', 'Lake Hylia': 'Hylia-See', 'Graveyard': 'Friedhof', 'Death Mountain Trail': 'Todesberg-Pfad', 'Death Mountain Crater': 'Todesberg-Krater', 'Goron City': 'Goronia', 'Zora River': 'Zora-Fluss', "Zora's Domain": 'Zoras Reich', "Zora's Fountain": 'Zoras Quelle', 'Gerudo Valley': 'Gerudotal', 'Gerudo Fortress': 'Gerudo-Festung', 'Haunted Wasteland': 'Gespensterwüste', 'Desert Colossus': 'Wüstenkoloss', 'Deku Tree': 'Deku-Baum', "Dodongo's Cavern": 'Dodongos Höhle', "Jabu-Jabu's Belly": 'Jabu-Jabus Bauch', 'Forest Temple': 'Waldtempel', 'Fire Temple': 'Feuertempel', 'Water Temple': 'Wassertempel', 'Shadow Temple': 'Schattentempel', 'Spirit Temple': 'Geistertempel', 'Bottom of the Well': 'Brunnen', 'Ice Cavern': 'Eishöhle', 'Gerudo Training Ground': 'Gerudo-Trainingsarena', "Ganon's Castle": 'Ganons Schloss', "Zelda's Lullaby": 'Zeldas Wiegenlied', "Scarecrow's Song": 'Vogelscheuchenlied', "Saria's Song": 'Sarias Lied', "Sun's Song": 'Hymne der Sonne', 'Song of Time': 'Hymne der Zeit', 'Song of Storms': 'Hymne des Sturms', "Epona's Song": 'Eponas Lied', 'Deku Shield': 'Deku-Schild', 'Hylian Shield': 'Hylia-Schild', 'Mirror Shield': 'Spiegelschild', 'Goron Tunic': 'Goronen-Rüstung', 'Zora Tunic': 'Zora-Rüstung', 'Iron Boots': 'Eisenstiefel', 'Hover Boots': 'Gleitstiefel', 'Deku Sticks': 'Deku-Stäbe', 'Deku Nuts': 'Deku-Nüsse', 'Bombs': 'Bomben', 'Bombchus': 'Krabbelminen', 'Arrows': 'Pfeile', 'Deku Seeds': 'Deku-Kerne', 'Magic Beans': 'Wundererbsen', 'Kokiri Sword': 'Kokiri-Schwert', "Giant's Knife": 'Langschwert', "Biggoron's Sword": 'Biggoron-Schwert', 'Fairy Slingshot': 'Feenschleuder', 'Fairy Bow': 'Feenbogen'}
 W,H=1080,680
 X,Y=26,139
 CW,CH=502,106
@@ -15,7 +16,7 @@ RX,RY,RW,RH,RG=26,139,1028,48,5
 MX,MY,MW,MH=26,580,1028,42
 PER=8
 S=2
-white=(248,249,252,255); soft=(183,194,210,255); blue=(119,185,255,255); muted=(156,170,190,255)
+white=(248,249,252,255); soft=(211,215,223,255); blue=(139,217,248,255); muted=(178,184,195,255)
 def font(size,bold=False): return ImageFont.truetype('DejaVuSans-Bold.ttf' if bold else 'DejaVuSans.ttf',size*S)
 def canvas(w=W,h=H):
     im=Image.new('RGBA',(w*S,h*S));d=ImageDraw.Draw(im)
@@ -27,18 +28,18 @@ def canvas(w=W,h=H):
 
 def shell(title,sub):
     im,rr,text,line,dot=canvas()
-    rr((2,2,W-3,H-3),26,(22,25,32,246),(88,97,111,255),1)
-    text(26,24,'bawertL Zelda OoTR Cheat Menu',31,white,True)
-    text(27,65,'V0.2.3  |  ELF EDITION  |  '+sub,18,soft)
-    rr((818,28,1053,63),15,(46,52,64,255))
-    text(836,36,'EXPERIMENTAL',17,blue,True)
+    rr((2,2,W-3,H-3),26,(22,24,30,225),(95,101,114,210),1)
+    text(26,24,'bawertL Zelda OoTR Cheat Menu',27,white,True)
+    text(27,65,'DESIGN V0.4.0  |  ELF EDITION  |  '+sub,15,soft)
+    rr((818,28,1053,63),15,(62,66,77,230))
+    text(836,36,'EXPERIMENTAL',15,blue,True)
     text(26,105,title,22,white,True)
-    text(26,639,'RIGHT + R3  Open / Close',18,blue,True)
-    text(755,639,'TEST: SEE NOTICES',16,muted,True)
+    text(26,639,'RECHTS + R3  Öffnen / Schließen',18,blue,True)
+    text(755,639,'TEST: SIEHE HINWEISE',16,muted,True)
     return im,rr,text,line,dot
 
 def icon(kind,x,y,rr,line,dot):
-    rr((x-24,y-24,x+24,y+24),12,(51,61,79,255))
+    rr((x-24,y-24,x+24,y+24),12,(66,73,86,255))
     p=lambda pts: [(x+a,y+b) for a,b in pts]
     L=lambda pts,w=2.7:line(p(pts),blue,w)
     if kind=='person':
@@ -51,38 +52,38 @@ def icon(kind,x,y,rr,line,dot):
     elif kind=='arrows':L([(-14,-7),(14,-7),(7,-14)]);L([(14,-7),(7,0)]);L([(14,7),(-14,7),(-7,0)]);L([(-14,7),(-7,14)])
     elif kind=='star':
         pts=[((14 if j%2==0 else 6)*math.sin(j*math.pi/5),-(14 if j%2==0 else 6)*math.cos(j*math.pi/5)) for j in range(10)];L(pts+[pts[0]])
-    elif kind=='pin':dot(x,y-5,10,blue);dot(x,y-5,4,(51,61,79,255));L([(-8,1),(0,15),(8,1)])
+    elif kind=='pin':dot(x,y-5,10,blue);dot(x,y-5,4,(66,73,86,255));L([(-8,1),(0,15),(8,1)])
     elif kind=='music':dot(x-7,y+10,5,blue);L([(-2,10),(-2,-13),(13,-10),(13,6)]);dot(x+8,y+6,5,blue)
     elif kind=='bag':rr((x-13,y-6,x+13,y+13),4,None,blue,2);L([(-6,-6),(-6,-12),(6,-12),(6,-6)])
 
 def home():
-    im,rr,text,line,dot=shell('All functions at a glance','3 REFILL TESTS')
+    im,rr,text,line,dot=shell('Alle Funktionen im Überblick','3 TESTFUNKTIONEN')
     for i,c in enumerate(CAT):
         x=X+(i%2)*(CW+GX);y=Y+(i//2)*(CH+GY)
-        rr((x,y,x+CW,y+CH),16,(39,44,55,255),(65,73,87,255))
+        rr((x,y,x+CW,y+CH),16,(52,55,64,230),(83,88,99,160))
         icon(c['icon'],x+39,y+CH/2,rr,line,dot)
-        text(x+78,y+22,c['title'],25,white,True);text(x+78,y+60,c['subtitle'],17,soft)
+        text(x+78,y+22,DE.get(c['title'],c['title']),23,white,True);text(x+78,y+60,DE.get(c['subtitle'],c['subtitle']),15,soft)
         text(x+CW-31,y+40,'>',22,blue,True)
-    text(26,606,'D-pad: Select    X: Open category    Circle: Close',19,soft)
+    text(26,606,'Steuerkreuz: Auswahl    X: Öffnen    Kreis: Schließen',19,soft)
     return im
 
 def page(c,part):
     rows=c['rows'][part*PER:(part+1)*PER];total=(len(c['rows'])+PER-1)//PER
-    im,rr,text,line,dot=shell(c['title']+f'    {part+1}/{total}','3 REFILL TESTS')
+    im,rr,text,line,dot=shell(DE.get(c['title'],c['title'])+f'    {part+1}/{total}','3 TESTFUNKTIONEN')
     for i,label in enumerate(rows):
         y=RY+i*(RH+RG)
-        rr((RX,y,RX+RW,y+RH),11,(39,44,55,255),(65,73,87,255))
-        text(RX+20,y+11,label,23,white)
+        rr((RX,y,RX+RW,y+RH),11,(52,55,64,230),(83,88,99,160))
+        text(RX+20,y+11,DE.get(label,label),21,white)
         rr((RX+RW-143,y+8,RX+RW-12,y+RH-8),15,(55,60,71,255))
-        text(RX+RW-124,y+15,'TEST' if label in ('Infinite Health','Infinite Magic','Infinite Bombs') else 'LOCKED',16,soft,True)
-    text(26,606,'D-pad: Select / page    X: Test / toggle    Circle: Back',19,soft)
+        text(RX+RW-124,y+15,'TEST' if label in ('Infinite Health','Infinite Magic','Infinite Bombs') else 'GESPERRT',14,soft,True)
+    text(26,606,'Steuerkreuz: Auswahl / Seite    X: Aktion    Kreis: Zurück',19,soft)
     return im
 
 def border(w,h):
-    im,rr,_,_,_=canvas(w,h);rr((2,2,w-3,h-3),12,None,blue,3);return im
+    im,rr,_,_,_=canvas(w,h);rr((2,2,w-3,h-3),12,None,blue,2);return im
 
 def message():
-    im,rr,text,_,_=canvas(MW,MH);rr((0,0,MW-1,MH-1),12,(57,42,30,255));text(17,10,'Unavailable: no verified backend for this action. Nothing executed.',20,(255,213,147,255),True);return im
+    im,rr,text,_,_=canvas(MW,MH);rr((0,0,MW-1,MH-1),12,(57,42,30,255));text(17,10,'Nicht verfügbar: Funktion unbestätigt. Keine Aktion ausgeführt.',18,(255,213,147,255),True);return im
 
 def png(im,w,h):
     im=im.resize((w,h),Image.Resampling.LANCZOS).quantize(colors=128,method=Image.Quantize.FASTOCTREE,dither=Image.Dither.NONE)
