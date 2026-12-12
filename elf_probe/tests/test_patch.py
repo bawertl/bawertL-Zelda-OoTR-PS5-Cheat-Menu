@@ -141,10 +141,12 @@ expected_imgs = (
     [('base_de',1080,680),('base_en',1080,680),
      ('easy_on_de',504,80),('easy_on_en',504,80),
      ('age_adult_de',504,80),('age_adult_en',504,80),
-     ('cnt_0_de',140,31),('cnt_1_de',140,31),
-     ('cnt_0_en',140,31),('cnt_1_en',140,31),
      ('selection',502,106),('row',1028,48),
      ('blocked_de',1028,42),('blocked_en',1028,42)]
+    + [(f'cnt_{k}_de',140,31) for k in range(9)]
+    + [(f'cnt_{k}_en',140,31) for k in range(9)]
+    + [(f'p0_on_{r}_de',131,34) for r in range(8)]
+    + [(f'p0_on_{r}_en',131,34) for r in range(8)]
     + [(f'page{i}_de',1080,680) for i in range(13)]
     + [(f'page{i}_en',1080,680) for i in range(13)]
 )
@@ -161,5 +163,5 @@ for name,w,h in expected_imgs:
         pos+=12+n
         if typ==b'IEND':ended=True;break
     assert ended and pos==len(data)
-assert sum(len(bytes.fromhex(''.join(re.findall(r'0x([0-9a-f]{2})',m)))) for m in re.findall(r'\[\] = \{(.*?)\};',header,re.S)) <= 1500000
+assert sum(len(bytes.fromhex(''.join(re.findall(r'0x([0-9a-f]{2})',m)))) for m in re.findall(r'\[\] = \{(.*?)\};',header,re.S)) <= 2500000
 print('Patch fixture, hash refusal, controller hide anchors, 17 PNG dimensions/CRCs and asset byte budget passed')

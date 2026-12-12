@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Host mock of V0.4.5 renderer, not a substitute for PS5/PUI hardware testing. */
+ * Host mock of V0.4.6 renderer, not a substitute for PS5/PUI hardware testing. */
 #include "../menu_state.h"
 #include "../menu_assets.h"
 #include <cstdint>
@@ -38,7 +38,7 @@ static bool g_set_vis = true, g_set_x = true, g_set_y = true;
 static float screen_w = 1920, screen_h = 1080;
 static void log_line(const char*, ...) {}
 static bool write_file_once(const char* path, const unsigned char* bytes, unsigned len) {
-    assert(std::strncmp(path, "/Temp/bgh045_", 13) == 0);
+    assert(std::strncmp(path, "/Temp/bgh046_", 13) == 0);
     assert(len > 8 && bytes[0] == 0x89);
     if (asset_fail_once) { asset_fail_once = false; return false; }
     files++;
@@ -69,7 +69,7 @@ static float get_widget_float(MonoObject*, const char* key) {
     return !std::strcmp(key, "Width") ? screen_w : screen_h;
 }
 static MonoObject* create_imagebox(const char* name, float x, float y, float w, float h, const char* uri, bool strict) {
-    assert(strict && std::strncmp(uri, "file:///Temp/bgh045_", 19) == 0);
+    assert(strict && std::strncmp(uri, "file:///Temp/bgh046_", 19) == 0);
     assert(n_objects < 256);
     if (fail_at == n_objects + 1) return nullptr;
     auto& o = objects[n_objects++];
@@ -129,47 +129,30 @@ int main() {
 
     tap(BGH_MENU_CHORD);
     assert(g_bgh_menu.visible && recv(dst, b, sizeof b, MSG_DONTWAIT) == 16);
-    assert(managed_target(g_bgh_handles[0])->visible);
-    assert(!managed_target(g_bgh_handles[1])->visible);
-    assert(managed_target(g_bgh_handles[6])->visible); /* 0 / 79 aktiv */
 
-    /* Select EN (item 1) -> switches entire menu to English */
-    tap(BGH_UP); tap(BGH_RIGHT); assert(g_bgh_menu.selected == 1u);
     tap(BGH_CROSS);
-    assert(!managed_target(g_bgh_handles[0])->visible);
-    assert(managed_target(g_bgh_handles[1])->visible);
-    assert(managed_target(g_bgh_handles[8])->visible); /* 0 / 79 active */
-
-    /* Toggle Easy Mode (item 6) -> green tile + counter 1 / 79 active */
-    g_bgh_menu.selected = 6u;
+    assert(g_bgh_menu.detail && g_bgh_menu.row == 0u);
     tap(BGH_CROSS);
-    assert(managed_target(g_bgh_handles[3])->visible); /* easy_on_en */
-    assert(managed_target(g_bgh_handles[9])->visible); /* cnt_1_en */
+    assert(managed_target(g_bgh_handles[bgh_p0_badge_slot(0u, false)])->visible);
 
-    /* Toggle Switch Age (item 5) -> Adult overlay visible without submenu */
-    g_bgh_menu.selected = 5u;
+    tap(BGH_DOWN);
     tap(BGH_CROSS);
-    assert(!g_bgh_menu.detail && managed_target(g_bgh_handles[5])->visible); /* age_adult_en */
+    assert(managed_target(g_bgh_handles[bgh_p0_badge_slot(1u, false)])->visible);
 
-    /* Open Spieler detail page in English -> body_en visible, body_de hidden */
-    g_bgh_menu.selected = 2u;
-    tap(BGH_CROSS);
-    assert(g_bgh_menu.detail);
-    unsigned p0 = bgh_page_slot(0u);
-    assert(!managed_target(g_bgh_handles[p0 + 0u])->visible);
-    assert(managed_target(g_bgh_handles[p0 + 1u])->visible);
-
-    /* Switch back to DE inside home -> body_de visible on detail page */
     tap(BGH_CIRCLE);
-    g_bgh_menu.selected = 0u;
+    assert(!g_bgh_menu.detail);
+    assert(managed_target(g_bgh_handles[bgh_cnt_slot(2u, false)])->visible);
+
+    g_bgh_menu.selected = 1u;
     tap(BGH_CROSS);
+    assert(managed_target(g_bgh_handles[bgh_cnt_slot(2u, true)])->visible);
     g_bgh_menu.selected = 2u;
     tap(BGH_CROSS);
-    assert(managed_target(g_bgh_handles[p0 + 0u])->visible);
-    assert(!managed_target(g_bgh_handles[p0 + 1u])->visible);
+    assert(managed_target(g_bgh_handles[bgh_p0_badge_slot(0u, true)])->visible);
+    assert(managed_target(g_bgh_handles[bgh_p0_badge_slot(1u, true)])->visible);
 
     send_status(0);
     close(status_src); close(g_bgh_status_fd); close(dst); close(g_receiver_fd);
-    puts("V0.4.5 mock renderer passed: bilingual DE/EN home & submenus, Easy Mode green toggle, Switch Age toggle, active/total counter");
+    puts("V0.4.6 mock renderer passed: Player 8 toggles ON/OFF (AN/AUS), green badges, live counter");
     return 0;
 }

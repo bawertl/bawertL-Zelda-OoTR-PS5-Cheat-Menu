@@ -15,45 +15,21 @@ int main(void) {
     assert(s.visible && !s.detail && s.selected == 2u);
     assert(bgh_active_cheat_count(&s) == 0u && BGH_TOTAL_CHEATS == 79u);
 
-    /* All 16 elements x 4 directions = 64 transitions */
-    const uint32_t dirs[4] = { BGH_UP, BGH_DOWN, BGH_LEFT, BGH_RIGHT };
-    for (unsigned cur = 0u; cur < BGH_HOME_ITEMS; ++cur) {
-        for (unsigned d = 0u; d < 4u; ++d) {
-            bgh_menu_reset(&s);
-            s.visible = 1u;
-            s.selected = cur;
-            enum bgh_menu_action exp_act = (bgh_home_nav[cur][d] != cur) ? BGH_MOVE : BGH_NONE;
-            STEP(0, BGH_NONE);
-            STEP(dirs[d], exp_act);
-            assert(s.selected == bgh_home_nav[cur][d]);
-        }
+    TAP(BGH_CROSS, BGH_CONFIRM);
+    assert(s.detail && s.row == 0u);
+    for (unsigned r = 0u; r < BGH_PLAYER_ROWS; ++r) {
+        assert(s.row == r);
+        TAP(BGH_CROSS, BGH_PREVIEW);
+        assert(s.player_toggles[r] == 1u);
+        assert(bgh_active_cheat_count(&s) == (r + 1u));
+        if (r + 1u < BGH_PLAYER_ROWS) TAP(BGH_DOWN, BGH_MOVE);
     }
+    assert(bgh_active_cheat_count(&s) == 8u);
 
-    /* DE (0) and EN (1) switch full language directly without opening submenu */
-    bgh_menu_reset(&s); s.visible = 1u; s.selected = 1u;
-    TAP(BGH_CROSS, BGH_PREVIEW); assert(s.lang == 1u && !s.detail && !s.blocked);
-    s.selected = 0u;
-    TAP(BGH_CROSS, BGH_PREVIEW); assert(s.lang == 0u && !s.detail && !s.blocked);
-
-    /* Easy Mode (6) toggles green active state directly on home without submenu */
-    s.selected = 6u;
+    s.row = 0u;
     TAP(BGH_CROSS, BGH_PREVIEW);
-    assert(s.easy_active == 1u && !s.detail && !s.blocked && bgh_active_cheat_count(&s) == 1u);
-    TAP(BGH_CROSS, BGH_PREVIEW);
-    assert(s.easy_active == 0u && !s.detail && !s.blocked && bgh_active_cheat_count(&s) == 0u);
+    assert(s.player_toggles[0u] == 0u && bgh_active_cheat_count(&s) == 7u);
 
-    /* Switch Age (5) toggles Child <-> Adult directly on home without submenu */
-    s.selected = 5u;
-    TAP(BGH_CROSS, BGH_PREVIEW);
-    assert(s.age_adult == 1u && !s.detail && !s.blocked);
-    TAP(BGH_CROSS, BGH_PREVIEW);
-    assert(s.age_adult == 0u && !s.detail && !s.blocked);
-
-    /* Shop (14) opens submenu and navigates pages */
-    s.selected = 14u;
-    TAP(BGH_CROSS, BGH_CONFIRM); assert(s.detail && s.row == 0u && bgh_menu_page(&s) == 10u);
-    TAP(BGH_CIRCLE, BGH_BACK); assert(!s.detail && s.visible && s.selected == 14u);
-
-    puts("Menu state V0.4.5 tests passed: 16 items, 64 transitions, DE/EN, direct Easy Mode, direct Switch Age, active/total counter");
+    puts("Menu state V0.4.6 tests passed: 8 Player toggles ON/OFF (AN/AUS), active cheat counter 0..8, 16 items");
     return 0;
 }

@@ -196,19 +196,51 @@ def counter_pill(active_count, lang):
     text(14, 9, lbl, 14, (235, 235, 240, 255), True)
     return im
 
-def page_lang(c, part, lang):
+def player_row_badge(row_idx, active, lang):
+    im, rr, text, line, dot = canvas(131, 34)
+    if active:
+        rr((0, 0, 130, 33), 15, (28, 92, 54, 255), (102, 231, 157, 255), 1.5)
+        lbl = 'AN' if lang == 'de' else 'ON'
+        col = (176, 250, 204, 255)
+        tx = 53 if lang == 'de' else 54
+    else:
+        rr((0, 0, 130, 33), 15, (48, 53, 62, 255))
+        lbl = 'AUS' if lang == 'de' else 'OFF'
+        col = soft
+        tx = 48 if lang == 'de' else 48
+    text(tx, 7, lbl, 14, col, True)
+    return im
+
+def counter_pill_val(active_count, lang):
+    im, rr, text, line, dot = canvas(140, 31)
+    rr((0, 0, 139, 30), 15, (48, 49, 56, 255))
+    lbl = f'{active_count} / {TOTAL_CHEATS} ' + ('aktiv' if lang == 'de' else 'active')
+    text(14, 9, lbl, 14, (235, 235, 240, 255), True)
+    return im
+
+def page_lang(c, part, lang, is_player=False):
     rows = c['rows'][part * PER:(part + 1) * PER]
     total = (len(c['rows']) + PER - 1) // PER
-    sub = '3 TESTFUNKTIONEN' if lang == 'de' else '3 TEST FUNCTIONS'
+    if is_player:
+        sub = 'SPIELER-CHEATS (AN / AUS)' if lang == 'de' else 'PLAYER CHEATS (ON / OFF)'
+    else:
+        sub = '3 TESTFUNKTIONEN' if lang == 'de' else '3 TEST FUNCTIONS'
     im, rr, text, line, dot = shell_lang(localized(c['title'], lang) + f'    {part + 1}/{total}', sub, lang)
     for i, label in enumerate(rows):
         y = RY + i * (RH + RG)
         rr((RX, y, RX + RW, y + RH), 10, (36, 39, 47, 244))
         text(RX + 20, y + 11, localized(label, lang), 21, white)
-        rr((RX + RW - 143, y + 8, RX + RW - 12, y + RH - 8), 15, (48, 53, 62, 255))
-        badge = 'TEST' if label in ('Infinite Health', 'Infinite Magic', 'Infinite Bombs') else ('GESPERRT' if lang == 'de' else 'LOCKED')
-        text(RX + RW - 124, y + 15, badge, 14, soft, True)
-    hint = 'Steuerkreuz: Auswahl / Seite    X: Aktion    Kreis: Zurück' if lang == 'de' else 'D-Pad: Select / Page    X: Action    Circle: Back'
+        if is_player:
+            rr((RX + RW - 143, y + 8, RX + RW - 12, y + RH - 8), 15, (48, 53, 62, 255))
+            off_lbl = 'AUS' if lang == 'de' else 'OFF'
+            text(RX + RW - 95, y + 15, off_lbl, 14, soft, True)
+        else:
+            rr((RX + RW - 143, y + 8, RX + RW - 12, y + RH - 8), 15, (48, 53, 62, 255))
+            badge = 'TEST' if label in ('Infinite Health', 'Infinite Magic', 'Infinite Bombs') else ('GESPERRT' if lang == 'de' else 'LOCKED')
+            text(RX + RW - 124, y + 15, badge, 14, soft, True)
+    hint = 'Steuerkreuz: Auswahl / Seite    X: An / Aus    Kreis: Zurück' if is_player and lang == 'de' else (
+           'D-Pad: Select / Page    X: On / Off    Circle: Back' if is_player else (
+           'Steuerkreuz: Auswahl / Seite    X: Aktion    Kreis: Zurück' if lang == 'de' else 'D-Pad: Select / Page    X: Action    Circle: Back'))
     text(26, 606, hint, 16, soft)
     return im
 
@@ -269,20 +301,23 @@ def main():
         ('easy_on_en', easy_active_tile('en'), 504, 80),
         ('age_adult_de', age_adult_tile('de'), 504, 80),
         ('age_adult_en', age_adult_tile('en'), 504, 80),
-        ('cnt_0_de', counter_pill(0, 'de'), 140, 31),
-        ('cnt_1_de', counter_pill(1, 'de'), 140, 31),
-        ('cnt_0_en', counter_pill(0, 'en'), 140, 31),
-        ('cnt_1_en', counter_pill(1, 'en'), 140, 31),
         ('selection', border(CW, CH), CW, CH),
         ('row', border(RW, RH), RW, RH),
         ('blocked_de', message_lang('de'), MW, MH),
         ('blocked_en', message_lang('en'), MW, MH),
     ]
+    for cnt_val in range(0, 9):
+        imgs.append((f'cnt_{cnt_val}_de', counter_pill_val(cnt_val, 'de'), 140, 31))
+        imgs.append((f'cnt_{cnt_val}_en', counter_pill_val(cnt_val, 'en'), 140, 31))
+    for r_idx in range(0, 8):
+        imgs.append((f'p0_on_{r_idx}_de', player_row_badge(r_idx, True, 'de'), 131, 34))
+        imgs.append((f'p0_on_{r_idx}_en', player_row_badge(r_idx, True, 'en'), 131, 34))
     for ci, c in enumerate(CAT):
         for part in range((counts[ci] + PER - 1) // PER):
             pidx = starts[ci] + part
-            imgs.append((f'page{pidx}_de', page_lang(c, part, 'de'), W, H))
-            imgs.append((f'page{pidx}_en', page_lang(c, part, 'en'), W, H))
+            is_p = (ci == 0 and part == 0)
+            imgs.append((f'page{pidx}_de', page_lang(c, part, 'de', is_p), W, H))
+            imgs.append((f'page{pidx}_en', page_lang(c, part, 'en', is_p), W, H))
 
     total = 0
     for name, im, w, h in imgs:

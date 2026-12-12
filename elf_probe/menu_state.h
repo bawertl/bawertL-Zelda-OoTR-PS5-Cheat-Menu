@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * V0.4.5: Controller navigation for all 16 visible home elements,
- * direct DE/EN switching, direct Easy Mode toggle, direct Switch Age toggle,
- * and active/total cheat counter.
+ * V0.4.6: Category 1 (Player) live AN/AUS & ON/OFF toggles with green active badge,
+ * live active/total cheat counter, direct Easy Mode & Switch Age toggles,
+ * and 16-item home navigation.
  */
 #ifndef BGH_MENU_STATE_H
 #define BGH_MENU_STATE_H
@@ -15,6 +15,7 @@
 #define BGH_CIRCLE 0x2000u
 #define BGH_CROSS 0x4000u
 #define BGH_HOME_ITEMS 16u
+#define BGH_PLAYER_ROWS 8u
 
 enum bgh_menu_action {
     BGH_NONE = 0,
@@ -62,7 +63,6 @@ static const struct bgh_home_rect bgh_home_rects[BGH_HOME_ITEMS] = {
     /* 15: Epona */           { 976.0f, 596.0f,  64.0f, 68.0f, BGH_KIND_UNAVAILABLE, 6u }
 };
 
-/* 64 transitions: [16 home items][4 directions: 0=UP, 1=DOWN, 2=LEFT, 3=RIGHT] */
 static const unsigned char bgh_home_nav[BGH_HOME_ITEMS][4] = {
     /* 0: DE */                {  0u,  3u,  0u,  1u },
     /* 1: EN */                {  1u,  3u,  0u,  1u },
@@ -86,6 +86,7 @@ struct bgh_menu_state {
     struct bgh_chord chord;
     unsigned visible, detail, selected, wait_release, row, blocked, lang;
     unsigned easy_active, age_adult;
+    unsigned player_toggles[BGH_PLAYER_ROWS];
     uint32_t previous;
 };
 
@@ -93,14 +94,21 @@ static inline void bgh_menu_reset(struct bgh_menu_state *s) {
     unsigned saved_lang = s->lang;
     unsigned saved_easy = s->easy_active;
     unsigned saved_age = s->age_adult;
+    unsigned saved_player[BGH_PLAYER_ROWS];
+    for (unsigned i = 0u; i < BGH_PLAYER_ROWS; ++i) saved_player[i] = s->player_toggles[i];
     memset(s, 0, sizeof *s);
     s->lang = saved_lang;
     s->easy_active = saved_easy;
     s->age_adult = saved_age;
+    for (unsigned i = 0u; i < BGH_PLAYER_ROWS; ++i) s->player_toggles[i] = saved_player[i];
 }
 
 static inline unsigned bgh_active_cheat_count(const struct bgh_menu_state *s) {
-    return s->easy_active ? 1u : 0u;
+    unsigned n = s->easy_active ? 1u : 0u;
+    for (unsigned i = 0u; i < BGH_PLAYER_ROWS; ++i) {
+        if (s->player_toggles[i]) ++n;
+    }
+    return n;
 }
 
 static inline unsigned bgh_home_next(unsigned current, uint32_t nav) {
@@ -141,6 +149,11 @@ static inline enum bgh_menu_action bgh_menu_step(struct bgh_menu_state *s, int c
     if (s->detail) {
         unsigned cat = bgh_home_rects[s->selected].category;
         if (edges & BGH_CROSS) {
+            if (cat == 0u && s->row < BGH_PLAYER_ROWS) {
+                s->player_toggles[s->row] = !s->player_toggles[s->row];
+                s->blocked = 0;
+                return BGH_PREVIEW;
+            }
             if (cat < BGH_MENU_ITEMS && bgh_action_id(cat, s->row)) { s->blocked = 0; return BGH_REQUEST; }
             s->blocked = 1;
             return BGH_UNAVAILABLE;
