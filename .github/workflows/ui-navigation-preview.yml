@@ -1,5 +1,9 @@
 name: V0.4.4 standalone UI preview (Linux)
 on:
+  on:
+  push:
+    branches:
+      - ui-preview-v0.4.4
   workflow_dispatch:
 permissions:
   contents: read
