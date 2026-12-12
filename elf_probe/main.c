@@ -128,7 +128,7 @@ static int mono_ms(uint64_t *ms);
 struct pad_probe { int fd; unsigned packets, rejected, errors, combos; uint64_t since; };
 static void toast(const char *message){
     struct {char reserved[45];char message[3075];} req={0};
-    snprintf(req.message,sizeof req.message,"bawertL Zelda ELF Probe V0.2.1\n%s",message);
+    snprintf(req.message,sizeof req.message,"bawertL Zelda ELF Probe V0.2.2\n%s",message);
     int rc=sceKernelSendNotificationRequest(0,&req,sizeof req,0);
     report("NOTIFY rc=0x%x message=%s\n",(unsigned)rc,message);
 }
@@ -433,6 +433,14 @@ static int game_copyin(void *opaque,uint64_t addr,const void *data,size_t size){
     return mdbg_copyin(pid,data,(intptr_t)addr,size);
 }
 static void action_notice(unsigned id,const char *status){char msg[160];snprintf(msg,sizeof msg,"%s: %s",bgh_cheat_name(id),status);toast(msg);}
+static void refill_details(unsigned id,const struct bgh_refill_plan *p){
+    if(p->diag.stage){
+        report("REFILL PLAYER id=%u result=%s paths:",id,p->diag.stage);
+        for(unsigned i=0;i<BGH_PLAYER_PATHS;i++)report(" %u:%s/%s/vt=%" PRIx64,i,p->diag.paths[i].stage,p->diag.paths[i].read_status,p->diag.paths[i].vt);
+        report("\n");
+    }
+    if(p->field_reason)report("REFILL FIELD id=%u key=%08x reason=%s\n",id,(unsigned)p->field_key,p->field_reason);
+}
 static void refill_tick(uint64_t now){
     if(!watch_session||!watch_list)return;
     if(write_disabled||game_read_disabled){
@@ -449,14 +457,15 @@ static void refill_tick(uint64_t now){
     const struct observed expected=watch_target;pid_t pid=expected.pid;
     const char *why=NULL;struct vm_region *maps=NULL;size_t count=0;
     struct bgh_read_context c={.copyout=game_copyout,.opaque=&pid,.max_calls=512,.max_bytes=16384};
-    struct bgh_refill_plan a={0},b={0};int rc=0,attempted=0;
+    struct bgh_refill_plan a={0},b={0};const struct bgh_refill_plan *detail=&a;int rc=0,attempted=0;
     if(first)report("REFILL BEGIN id=%u name=%s pid=%d session=%" PRIu64 " expected_profile=%s\n",id,bgh_cheat_name(id),(int)pid,watch_session,BGH_EXPECTED_BUILD);
     if(!confirm_target(&expected,watch_list)){why="target_changed_before";goto finish;}
     maps=action_maps(pid,&count);if(!maps){why="vm_snapshot_failed";goto finish;}
     c.maps=maps;c.map_count=count;
     why=bgh_resolve_refill(&c,id,&a);if(why)goto finish;
+    if(first)refill_details(id,&a);
     if(a.current==a.capacity){if(first){report("REFILL READY id=%u current=%u capacity=%u already_full=1 no_write=1 profile=structural\n",id,a.current,a.capacity);action_notice(id,"test ON (120 s); already full, consume to test");}goto finish;}
-    why=bgh_resolve_refill(&c,id,&b);if(why)goto finish;
+    detail=&b;why=bgh_resolve_refill(&c,id,&b);if(why)goto finish;
     if(!bgh_same_plan(&a,&b)){why="state_changed_before_write";goto finish;}
     if(!confirm_target(&expected,watch_list)){why="target_changed_before_write";goto finish;}
     report("REFILL PREWRITE id=%u before=%u capacity=%u width=%u profile=structural full_build_id=UNVERIFIED\n",id,a.current,a.capacity,a.width);
@@ -465,12 +474,14 @@ static void refill_tick(uint64_t now){
     if(!why){report("REFILL READBACK OK id=%u before=%u after=%u sdk_rc=%d calls=%u bytes=%u; in_game_effect_unverified\n",id,a.current,a.capacity,rc,c.calls,c.bytes);if(first)action_notice(id,"test ON; refill readback OK; check game");}
 finish:
     free(maps);
-    if(why&&!attempted&&!game_read_disabled&&(!strcmp(why,"state_changed_before_write")||!strcmp(why,"current_changed_before_write"))){
+    if(why&&!attempted&&!game_read_disabled&&(!strcmp(why,"state_changed_before_write")||!strcmp(why,"current_changed_before_write")||!strcmp(why,"field_copy_mismatch")||!strcmp(why,"magic_busy"))){
         report("REFILL DEFER id=%u reason=%s no_write=1\n",id,why);
+        if(first||detail->field_reason)refill_details(id,detail);
         if(first)action_notice(id,"test ON; value changing, retrying while active");
         return;
     }
     if(why){
+        refill_details(id,detail);
         report("REFILL STOP id=%u reason=%s attempted=%d sdk_write_rc=%d sdk_read_rc=%d calls=%u bytes=%u\n",id,why,attempted,rc,c.backend_rc,c.calls,c.bytes);
         if(attempted||game_read_disabled){write_disabled=1;clear_actions();report("REFILL ALL OFF: backend/write uncertainty; restart payload to retry\n");}
         else{active_until[id]=0;active_first[id]=0;}
@@ -500,10 +511,10 @@ static void action_tick(void){
 int bgh_probe_claim(void){
     if(watch_fd>=0)return 1;
     int fd=socket(AF_INET,SOCK_DGRAM,0);
-    if(fd<0){report("BGH021 START REFUSED: socket errno=%d\n",errno);return 0;}
+    if(fd<0){report("BGH022 START REFUSED: socket errno=%d\n",errno);return 0;}
     struct sockaddr_in a={0};a.sin_family=AF_INET;a.sin_port=htons(BGH_STATUS_SOURCE_PORT);a.sin_addr.s_addr=htonl(INADDR_LOOPBACK);
     if(bind(fd,(const struct sockaddr *)&a,sizeof a)!=0){
-        int e=errno;close(fd);report("BGH021 START REFUSED: watchdog source port %u unavailable errno=%d\n",BGH_STATUS_SOURCE_PORT,e);return 0;
+        int e=errno;close(fd);report("BGH022 START REFUSED: watchdog source port %u unavailable errno=%d\n",BGH_STATUS_SOURCE_PORT,e);return 0;
     }
     watch_fd=fd;return 1;
 }
@@ -533,7 +544,7 @@ void bgh_probe_start(void){
     worker_started=1;
     open_probe_log();
     report("SINGLE ELF: observer and overlay controller share existing main loop; no new thread or process\n");
-    report("BGH021 singleton source port %u claimed before upstream worker\n",BGH_STATUS_SOURCE_PORT);
+    report("BGH022 singleton source port %u claimed before upstream worker\n",BGH_STATUS_SOURCE_PORT);
     report("WATCH persistent target gate 1 Hz; process metadata only, not foreground or guest build proof; verbose diagnostic ends after 120s\n");
     report("REFILL tests: Health, Magic, Bombs; off by default; 120 s per activation; structural profile checks; no full build-ID proof\n");
     (void)observe_init(&embedded);
