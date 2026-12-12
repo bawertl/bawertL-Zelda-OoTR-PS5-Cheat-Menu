@@ -18,7 +18,7 @@
 #define BGH_MAGIC_CAP_KEY UINT32_C(0x12d63a97)
 #define BGH_BOMBS_KEY UINT32_C(0xdb1bcd4f)
 #define BGH_BOMBS_CAP_KEY UINT32_C(0xe753508b)
-#define BGH_WRITE_TEST_MS 120000u
+#define BGH_WRITE_TEST_MS UINT64_C(86400000)
 #define BGH_WRAPPER_VT UINT64_C(0x84b6c460)
 #define BGH_MAGIC_VT UINT64_C(0x84b6dfc0)
 #define BGH_PLAYER_PATHS 6u /* five globals plus the independently documented equipment owner path */
