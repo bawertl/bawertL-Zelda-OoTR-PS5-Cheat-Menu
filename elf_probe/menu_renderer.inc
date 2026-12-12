@@ -1,13 +1,14 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * bawertL V0.2.3: catalog preview on the proven PUI ImageBox path.
+ * bawertL V0.2.6: local switch preview on the proven PUI ImageBox path.
  * No additional hooks or game addresses in the renderer; fixed local requests only.
  */
 struct bgh_menu_state g_bgh_menu{};
-// Two main widgets plus a lazy, permanently ordered trio for each detail page.
+// Two main widgets plus a lazy, permanently ordered group for each detail page.
 // A page's own selection/status are appended above its background exactly once.
-constexpr unsigned BGH_WIDGET_COUNT=2+3*BGH_DETAIL_PAGES;
+constexpr unsigned BGH_PAGE_WIDGETS=3+BGH_ROWS_PER_PAGE;
+constexpr unsigned BGH_WIDGET_COUNT=2+BGH_PAGE_WIDGETS*BGH_DETAIL_PAGES;
 std::uint32_t g_bgh_handles[BGH_WIDGET_COUNT]{};
-constexpr unsigned bgh_page_slot(unsigned page){return 2+3*page;}
+constexpr unsigned bgh_page_slot(unsigned page){return 2+BGH_PAGE_WIDGETS*page;}
 unsigned g_bgh_page=BGH_DETAIL_PAGES;
 std::uint32_t g_bgh_root_handle{};
 struct bgh_status g_bgh_status{};
@@ -17,8 +18,11 @@ unsigned g_bgh_status_bind_errors=0;
 bool g_bgh_hb_due=false;
 float g_bgh_x=0.0f,g_bgh_y=0.0f,g_bgh_scale=1.0f;
 void bgh_widget_id(unsigned i,char* id,size_t cap){
-    if(i<2)std::snprintf(id,cap,"id_bgh023_%s",i==0?"base":"selection");
-    else std::snprintf(id,cap,"id_bgh023_p%u_%s",(i-2)/3,(i-2)%3==0?"body":(i-2)%3==1?"row":"blocked");
+    if(i<2)std::snprintf(id,cap,"id_bgh026_%s",i==0?"base":"selection");
+    else {const unsigned p=(i-2)/BGH_PAGE_WIDGETS,j=(i-2)%BGH_PAGE_WIDGETS;
+        if(j<3)std::snprintf(id,cap,"id_bgh026_p%u_%s",p,j==0?"body":j==1?"row":"blocked");
+        else std::snprintf(id,cap,"id_bgh026_p%u_on%u",p,j-3);
+    }
 }
 unsigned bgh_cached_count(){
     unsigned n=0;for(auto h:g_bgh_handles)if(h)++n;return n;
@@ -30,7 +34,7 @@ void bgh_menu_remove(MonoObject*) {
     // Upstream lifecycle callback: hide/reset only. Retain the single root
     // cache across transient scene absence, game close and session changes.
     // Never detach/reappend on close, reopening or normal navigation.
-    if(g_bgh_menu.visible){log_line("BGH023 menu hidden; cached=%u",bgh_cached_count());bgh_hide_widgets();}
+    if(g_bgh_menu.visible){log_line("BGH026 menu hidden; cached=%u",bgh_cached_count());bgh_hide_widgets();}
     g_bgh_page=BGH_DETAIL_PAGES;bgh_menu_reset(&g_bgh_menu);
 }
 void bgh_retire_root(MonoObject* replacement){
@@ -45,7 +49,7 @@ void bgh_retire_root(MonoObject* replacement){
     // later adoption cannot put a new background above a surviving row.
     for(unsigned group=0;group<=BGH_DETAIL_PAGES;group++){
         const unsigned begin=group?bgh_page_slot(group-1):0;
-        const unsigned count=group?3:2;
+        const unsigned count=group?BGH_PAGE_WIDGETS:2;
         bool keep=false;
         for(unsigned j=begin+count;j>begin;){
             auto& h=g_bgh_handles[--j];
@@ -58,7 +62,7 @@ void bgh_retire_root(MonoObject* replacement){
         }
     }
     release_managed_handle(g_bgh_root_handle);
-    log_line("BGH023 root retired owner=%p replacement=%p detach_failed=%u retained_hidden=%u",static_cast<void*>(owner),static_cast<void*>(replacement),failed,retained);
+    log_line("BGH026 root retired owner=%p replacement=%p detach_failed=%u retained_hidden=%u",static_cast<void*>(owner),static_cast<void*>(replacement),failed,retained);
 }
 bool bgh_now_ms(std::uint64_t& ms){
     timespec ts{};if(clock_gettime(CLOCK_MONOTONIC,&ts)!=0||ts.tv_sec<0)return false;
@@ -75,7 +79,7 @@ void bgh_poll_status(){
             const int fd=socket(AF_INET,SOCK_DGRAM,0);
             if(fd>=0){sockaddr_in a{};a.sin_family=AF_INET;a.sin_port=htons(BGH_STATUS_PORT);a.sin_addr.s_addr=htonl(INADDR_LOOPBACK);
                 if(bind(fd,reinterpret_cast<const sockaddr*>(&a),sizeof a)==0)g_bgh_status_fd=fd;
-                else {close(fd);if(++g_bgh_status_bind_errors<=5)log_line("BGH023 status bind failed");}
+                else {close(fd);if(++g_bgh_status_bind_errors<=5)log_line("BGH026 status bind failed");}
             }
         }
         if(g_bgh_status_fd>=0)for(unsigned i=0;i<16;++i){
@@ -88,7 +92,7 @@ void bgh_poll_status(){
     }
     const auto session=bgh_status_live(&g_bgh_status,now);
     if(session!=g_bgh_session){
-        log_line("BGH023 target gate old=%llu new=%llu",static_cast<unsigned long long>(g_bgh_session),static_cast<unsigned long long>(session));
+        log_line("BGH026 target gate old=%llu new=%llu",static_cast<unsigned long long>(g_bgh_session),static_cast<unsigned long long>(session));
         bgh_menu_remove(nullptr);g_bgh_session=session;
     }
 }
@@ -100,11 +104,11 @@ bool bgh_menu_assets_ready() {
     if(ready)return true;
     // Retry only on the next explicit open, not every frame.
     if(!g_asset_dir||(std::strcmp(g_asset_dir,"/Temp")!=0&&std::strcmp(g_asset_dir,"/download")!=0)){
-        log_line("BGH023 menu assets unavailable: no suitable upstream asset directory");return false;
+        log_line("BGH026 menu assets unavailable: no suitable upstream asset directory");return false;
     }
     for(const auto& a:bgh_assets){
-        char path[192];std::snprintf(path,sizeof path,"%s/bgh023_%s",g_asset_dir,a.name);
-        if(!write_file_once(path,a.bytes,a.size)){log_line("BGH023 menu asset write failed: %s",a.name);return false;}
+        char path[192];std::snprintf(path,sizeof path,"%s/bgh026_%s",g_asset_dir,a.name);
+        if(!write_file_once(path,a.bytes,a.size)){log_line("BGH026 menu asset write failed: %s",a.name);return false;}
     }
     ready=true;return true;
 }
@@ -119,19 +123,19 @@ bool bgh_widget(MonoObject* root,unsigned i,const char* file,float x,float y,flo
         if(!replace_managed_handle(g_bgh_handles[i],existing)){
             release_managed_handle(g_bgh_handles[i]);return false;
         }
-        log_line("BGH023 adopted widget index=%u",i);return true;
+        log_line("BGH026 adopted widget index=%u",i);return true;
     }
-    char uri[192];std::snprintf(uri,sizeof uri,"file://%s/bgh023_%s",g_asset_dir,file);
+    char uri[192];std::snprintf(uri,sizeof uri,"file://%s/bgh026_%s",g_asset_dir,file);
     MonoObject* box=create_imagebox(id,g_bgh_x+x*g_bgh_scale,g_bgh_y+y*g_bgh_scale,w*g_bgh_scale,h*g_bgh_scale,uri,true);
-    if(!box){log_line("BGH023 create_imagebox failed index=%u",i);return false;}
+    if(!box){log_line("BGH026 create_imagebox failed index=%u",i);return false;}
     set_widget_visible(box,false);
     // Pin before attachment: no successfully attached widget is intentionally
     // left untracked due to a failed GC handle allocation.
     if(!replace_managed_handle(g_bgh_handles[i],box)){
-        log_line("BGH023 handle failed index=%u",i);release_managed_handle(g_bgh_handles[i]);return false;
+        log_line("BGH026 handle failed index=%u",i);release_managed_handle(g_bgh_handles[i]);return false;
     }
     if(!append_child(root,box)){
-        log_line("BGH023 append failed index=%u",i);
+        log_line("BGH026 append failed index=%u",i);
         // If attachment nevertheless took effect, keep the hidden object.
         if(find_widget(root,id)!=box)release_managed_handle(g_bgh_handles[i]);
         return false;
@@ -147,12 +151,12 @@ bool bgh_menu_create(MonoObject* root){
     if(managed_target(g_bgh_handles[0])&&managed_target(g_bgh_handles[1]))return true;
     if(!bgh_menu_assets_ready())return false;
     float w=get_widget_float(root,"Width"),h=get_widget_float(root,"Height");
-    if(!(w>=640.0f&&w<=8192.0f&&h>=360.0f&&h<=8192.0f)){log_line("BGH023 invalid scene size %.0fx%.0f",w,h);return false;}
+    if(!(w>=640.0f&&w<=8192.0f&&h>=360.0f&&h<=8192.0f)){log_line("BGH026 invalid scene size %.0fx%.0f",w,h);return false;}
     float sx=w*0.76f/BGH_MENU_W,sy=h*0.86f/BGH_MENU_H;
     g_bgh_scale=sx<sy?sx:sy;g_bgh_x=(w-BGH_MENU_W*g_bgh_scale)*0.5f;g_bgh_y=(h-BGH_MENU_H*g_bgh_scale)*0.5f;
     if(!bgh_widget(root,0,"base.png",0,0,BGH_MENU_W,BGH_MENU_H)||
        !bgh_widget(root,1,"selection.png",BGH_CARD_X,BGH_CARD_Y,BGH_CARD_W,BGH_CARD_H))return false;
-    log_line("BGH023 menu widgets ready: scene %.0fx%.0f scale=%.2f",w,h,g_bgh_scale);return true;
+    log_line("BGH026 menu widgets ready: scene %.0fx%.0f scale=%.2f",w,h,g_bgh_scale);return true;
 }
 bool bgh_page_create(MonoObject* root,unsigned page){
     const unsigned i=bgh_page_slot(page);
@@ -161,7 +165,7 @@ bool bgh_page_create(MonoObject* root,unsigned page){
     if(!bgh_widget(root,i,file,0,0,BGH_MENU_W,BGH_MENU_H)||
        !bgh_widget(root,i+1,"row.png",BGH_ROW_X,BGH_ROW_Y,BGH_ROW_W,BGH_ROW_H)||
        !bgh_widget(root,i+2,"blocked.png",BGH_MSG_X,BGH_MSG_Y,BGH_MSG_W,BGH_MSG_H))return false;
-    log_line("BGH023 cached page=%u widgets=%u/%u",page,bgh_cached_count(),BGH_WIDGET_COUNT);return true;
+    log_line("BGH026 cached page=%u widgets=%u/%u",page,bgh_cached_count(),BGH_WIDGET_COUNT);return true;
 }
 bool bgh_menu_show(MonoObject* root){
     MonoObject* base=managed_target(g_bgh_handles[0]);MonoObject* sel=managed_target(g_bgh_handles[1]);
@@ -172,7 +176,7 @@ bool bgh_menu_show(MonoObject* root){
     if(!detail){
         if(g_bgh_page<BGH_DETAIL_PAGES){
             unsigned i=bgh_page_slot(g_bgh_page);
-            for(unsigned j=i;j<i+3;j++)if(auto* w=managed_target(g_bgh_handles[j]))set_widget_visible(w,false);
+            for(unsigned j=i;j<i+BGH_PAGE_WIDGETS;j++)if(auto* w=managed_target(g_bgh_handles[j]))set_widget_visible(w,false);
         }
         g_bgh_page=BGH_DETAIL_PAGES;
         if(grid){
@@ -187,7 +191,7 @@ bool bgh_menu_show(MonoObject* root){
     if(page>=BGH_DETAIL_PAGES||!bgh_page_create(root,page))return false;
     if(g_bgh_page!=page&&g_bgh_page<BGH_DETAIL_PAGES){
         unsigned old=bgh_page_slot(g_bgh_page);
-        for(unsigned j=old;j<old+3;j++)if(auto* w=managed_target(g_bgh_handles[j]))set_widget_visible(w,false);
+        for(unsigned j=old;j<old+BGH_PAGE_WIDGETS;j++)if(auto* w=managed_target(g_bgh_handles[j]))set_widget_visible(w,false);
     }
     const unsigned i=bgh_page_slot(page);
     auto* body=managed_target(g_bgh_handles[i]);auto* row=managed_target(g_bgh_handles[i+1]);auto* msg=managed_target(g_bgh_handles[i+2]);
@@ -195,6 +199,16 @@ bool bgh_menu_show(MonoObject* root){
     set_widget_visible(base,false);set_widget_visible(sel,false);
     set_widget_xy(row,g_bgh_x+BGH_ROW_X*g_bgh_scale,g_bgh_y+(BGH_ROW_Y+(g_bgh_menu.row%BGH_ROWS_PER_PAGE)*(BGH_ROW_H+BGH_ROW_GY))*g_bgh_scale);
     set_widget_visible(body,true);set_widget_visible(row,true);set_widget_visible(msg,g_bgh_menu.blocked!=0);
+    // Local selected state only. The original three command IDs are unchanged;
+    // no new packets or game-memory operations are associated with preview switches.
+    for(unsigned j=0;j<BGH_ROWS_PER_PAGE;j++){
+        const unsigned r=(g_bgh_menu.row/BGH_ROWS_PER_PAGE)*BGH_ROWS_PER_PAGE+j;
+        const bool on=r<bgh_row_counts[g_bgh_menu.selected]&&g_bgh_menu.switches[g_bgh_menu.selected][r];
+        const unsigned k=i+3+j;
+        if(on&&!bgh_widget(root,k,"on.png",BGH_ROW_X+BGH_SWITCH_X,
+                BGH_ROW_Y+j*(BGH_ROW_H+BGH_ROW_GY)+BGH_SWITCH_Y,BGH_SWITCH_W,BGH_SWITCH_H))return false;
+        if(auto* w=managed_target(g_bgh_handles[k]))set_widget_visible(w,on);
+    }
     g_bgh_page=page;return true;
 }
 void bgh_forward_open(){
@@ -211,11 +225,11 @@ void bgh_menu_update(MonoObject* root,int connected,std::uint32_t buttons){
     if(!g_bgh_session){if(g_bgh_menu.visible)bgh_menu_remove(root);return;}
     const auto action=bgh_menu_step(&g_bgh_menu,connected,buttons);
     if(action==BGH_NONE)return;
-    log_line("BGH023 action begin=%u selected=%u detail=%u row=%u",static_cast<unsigned>(action),g_bgh_menu.selected,g_bgh_menu.detail,g_bgh_menu.row);
+    log_line("BGH026 action begin=%u selected=%u detail=%u row=%u",static_cast<unsigned>(action),g_bgh_menu.selected,g_bgh_menu.detail,g_bgh_menu.row);
     if((action==BGH_OPEN&&!bgh_menu_create(root))||!bgh_menu_show(root)){
-        log_line("BGH023 menu widget setup/show failed; hiding preview; cache retained for retry");bgh_hide_widgets();bgh_menu_remove(root);return;
+        log_line("BGH026 menu widget setup/show failed; hiding preview; cache retained for retry");bgh_hide_widgets();bgh_menu_remove(root);return;
     }
-    log_line("BGH023 menu action=%u selected=%u visible=%u detail=%u row=%u blocked=%u",static_cast<unsigned>(action),g_bgh_menu.selected,g_bgh_menu.visible,g_bgh_menu.detail,g_bgh_menu.row,g_bgh_menu.blocked);
+    log_line("BGH026 menu action=%u selected=%u visible=%u detail=%u row=%u blocked=%u",static_cast<unsigned>(action),g_bgh_menu.selected,g_bgh_menu.visible,g_bgh_menu.detail,g_bgh_menu.row,g_bgh_menu.blocked);
     if(action==BGH_OPEN)bgh_forward_open();
     if(action==BGH_REQUEST){
         std::uint64_t now=0;unsigned id=bgh_action_id(g_bgh_menu.selected,g_bgh_menu.row);
@@ -223,7 +237,7 @@ void bgh_menu_update(MonoObject* root,int connected,std::uint32_t buttons){
             unsigned char packet[BGH_ACTION_SIZE];bgh_action_encode(packet,now,g_bgh_session,id);
             sockaddr_in dest{};dest.sin_family=AF_INET;dest.sin_port=htons(BGH_STATUS_SOURCE_PORT);dest.sin_addr.s_addr=htonl(INADDR_LOOPBACK);
             const auto sent=sendto(g_receiver_fd,packet,sizeof packet,MSG_DONTWAIT,reinterpret_cast<const sockaddr*>(&dest),sizeof dest);
-            log_line("BGH023 refill request id=%u sent=%d (not execution proof)",id,sent==sizeof packet?1:0);
-        }else log_line("BGH023 refill request rejected: no fresh target or socket");
+            log_line("BGH026 refill request id=%u sent=%d (not execution proof)",id,sent==sizeof packet?1:0);
+        }else log_line("BGH026 refill request rejected: no fresh target or socket");
     }
 }

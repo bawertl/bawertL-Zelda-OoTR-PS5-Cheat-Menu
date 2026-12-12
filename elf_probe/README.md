@@ -1,3 +1,13 @@
+# bawertL Zelda ELF Probe V0.2.6 — Original Apple switch preview
+
+Basis: V0.2.5 source ZIP. Target branch `elf-probe-v0.2.6`, base `elf-probe-v0.2.5` (local archives, live GitHub branch not verified). All 79 catalogue rows support the same local X-driven OFF/ON selection, initially OFF. The 76 preview-only rows issue no game request. Health, Magic and Bombs retain exactly their pre-existing request IDs and backend. ON is local selection, never an acknowledgement; the existing backend may reject or expire an activation independently. Preview state persists while navigating, resets with menu lifecycle/session resets, and is never saved to disk. No change to memory operations, SDK backend, timer, IPC protocol or symbol checks. Original integrated V0.3.0 remains untouched.
+
+Visual reference: `src/bgh_v030_menu.inc` original material, palette, 60x30 switches, green ON and blue focus accent. Static texture renderer; eight-category navigation and 13 pages retained, no live blur or spring animations. Additional small ON widgets are allocated lazily and cached per page. Maximum slot count 145; current catalogue needs at most 120 widgets (2 home + 39 page base/row/notice + 79 switch overlays), no normal-navigation detach. Actual PS5 performance and appearance not yet verified.
+
+Current user-facing menu, startup toast, observer version, workflow and ELF artifact use V0.2.6. Historical references and internal BGH023 protocol identifiers are intentionally preserved. Host tests use simulated data only; GitHub Actions and hardware results are not confirmed.
+
+## Historical documentation (V0.2.5 and earlier, preserved)
+
 # bawertL Zelda ELF Probe V0.2.5 — Apple UI Preview
 
 Basis: supplied V0.2.4 Final source archive. UI-only update; existing internal BGH023 protocol identifiers are retained deliberately.
