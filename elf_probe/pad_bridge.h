@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * bawertL V0.2.3: local RIGHT+R3 menu-open event and fixed refill requests.
+ * bawertL V0.2.7 Etappe 2: local RIGHT+R3 menu-open event and fixed refill requests.
  * No arbitrary buttons, credentials, game addresses or arbitrary commands are sent.
  */
 #ifndef BGH_PAD_BRIDGE_H
@@ -50,12 +50,27 @@ static inline uint64_t bgh_status_live(const struct bgh_status *s,uint64_t now){
 }
 /* Fixed, local action IDs. No address, value, PID or native call in packet. */
 #define BGH_ACTION_SIZE 32u
-#define BGH_ACTION_COUNT 5u
-enum bgh_cheat_id { BGH_HEALTH=1, BGH_MAGIC=2, BGH_BOMBS=3, BGH_EASY=4, BGH_AGE=5 };
+#define BGH_ACTION_COUNT 8u
+enum bgh_cheat_id {
+    BGH_HEALTH=1,
+    BGH_MAGIC=2,
+    BGH_BOMBS=3,
+    BGH_EASY=4,
+    BGH_AGE=5,
+    BGH_ARROWS=6,
+    BGH_SEEDS=7,
+    BGH_RUPEES=8
+};
 static inline unsigned bgh_action_id(unsigned category,unsigned row){
+    /* Category 0 (Spieler): 0=Health, 1=Magic */
     if(category==0&&row==0)return BGH_HEALTH;
     if(category==0&&row==1)return BGH_MAGIC;
+    /* Category 1 (Ausruestung & Kampf): 0=Rupees, 1=Bombs, 2=Arrows, 3=Seeds */
+    if(category==1&&row==0)return BGH_RUPEES;
     if(category==1&&row==1)return BGH_BOMBS;
+    if(category==1&&row==2)return BGH_ARROWS;
+    if(category==1&&row==3)return BGH_SEEDS;
+    /* Category 3: Switch Age; Category 4: Easy Mode */
     if(category==3&&row==0)return BGH_AGE;
     if(category==4&&row==0)return BGH_EASY;
     return 0;

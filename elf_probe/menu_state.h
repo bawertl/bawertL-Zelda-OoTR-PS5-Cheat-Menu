@@ -36,7 +36,7 @@ static inline void bgh_sync_easy_submenus(struct bgh_menu_state *s, unsigned on)
         }
     }
     if (BGH_MENU_ITEMS > 1u) {
-        for (unsigned r = 1u; r < bgh_row_counts[1u] && r <= 4u; r++) {
+        for (unsigned r = 0u; r < bgh_row_counts[1u] && r <= 3u; r++) {
             s->switches[1u][r] = val;
         }
     }

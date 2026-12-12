@@ -19,6 +19,12 @@
 #define BGH_MAGIC_CAP_KEY UINT32_C(0x12d63a97)
 #define BGH_BOMBS_KEY UINT32_C(0xdb1bcd4f)
 #define BGH_BOMBS_CAP_KEY UINT32_C(0xe753508b)
+#define BGH_ARROWS_KEY UINT32_C(0x1f365c9a)
+#define BGH_ARROWS_CAP_KEY UINT32_C(0x2d8a4b11)
+#define BGH_SEEDS_KEY UINT32_C(0x4a91e302)
+#define BGH_SEEDS_CAP_KEY UINT32_C(0x5b72c819)
+#define BGH_RUPEES_KEY UINT32_C(0xc995bbb8)
+#define BGH_RUPEES_CAP_KEY UINT32_C(0x8a31d47e)
 #define BGH_WRITE_TEST_MS UINT64_C(86400000)
 #define BGH_WRAPPER_VT UINT64_C(0x84b6c460)
 #define BGH_MAGIC_VT UINT64_C(0x84b6dfc0)
@@ -42,7 +48,10 @@ static inline const char *bgh_cheat_name(unsigned id){
     case BGH_BOMBS:return "Bombs";
     case BGH_EASY:return "Easy Mode";
     case BGH_AGE:return "Switch Age";
-    default:return "Unknown";
+    case BGH_ARROWS:return "Pfeile";
+    case BGH_SEEDS:return "Deku-Kerne";
+    case BGH_RUPEES:return "Rubine";
+    default:return "Unbekannt";
     }
 }
 static inline int bgh_heap_pointer(uint64_t a){return !(a&7u)&&a>=BGH_HEAP_MIN&&bgh_guest_range(a,8);}
@@ -227,7 +236,48 @@ static inline const char *bgh_resolve_refill(struct bgh_read_context *c,unsigned
         if(bgh_read_exact(c,maximum+8,b,4)!=BGH_READ_OK)return "health_capacity";
         p->capacity=(uint32_t)bgh_read_le(b,4);p->capacity_addr=maximum+8;p->addr=life+8;p->width=4;
         if(p->capacity<4||p->capacity>80||p->capacity%4||!p->current)return "health_bounds_or_dead";
-    }else if(id==BGH_BOMBS || id==BGH_EASY){
+    }else if(id==BGH_BOMBS){
+        if(!bgh_plan_field(c,p,BGH_BOMBS_CAP_KEY,&p->capacity_addr,&p->capacity)||!bgh_plan_field(c,p,BGH_BOMBS_KEY,&p->addr,&p->current))return p->field_reason&&!strcmp(p->field_reason,"copy_mismatch")?"field_copy_mismatch":"bomb_fields";
+        p->width=8;if(!p->capacity||p->capacity>50)return "bomb_capacity_or_not_owned";
+    }else if(id==BGH_ARROWS){
+        if(!bgh_plan_field(c,p,BGH_ARROWS_CAP_KEY,&p->capacity_addr,&p->capacity)||!bgh_plan_field(c,p,BGH_ARROWS_KEY,&p->addr,&p->current))return p->field_reason&&!strcmp(p->field_reason,"copy_mismatch")?"field_copy_mismatch":"arrow_fields";
+        p->width=8;if(!p->capacity||p->capacity>100)return "arrow_capacity_or_not_owned";
+    }else if(id==BGH_SEEDS){
+        if(!bgh_plan_field(c,p,BGH_SEEDS_CAP_KEY,&p->capacity_addr,&p->capacity)||!bgh_plan_field(c,p,BGH_SEEDS_KEY,&p->addr,&p->current))return p->field_reason&&!strcmp(p->field_reason,"copy_mismatch")?"field_copy_mismatch":"seed_fields";
+        p->width=8;if(!p->capacity||p->capacity>100)return "seed_capacity_or_not_owned";
+    }else if(id==BGH_RUPEES){
+        if(!bgh_plan_field(c,p,BGH_RUPEES_CAP_KEY,&p->capacity_addr,&p->capacity)||!bgh_plan_field(c,p,BGH_RUPEES_KEY,&p->addr,&p->current))return p->field_reason&&!strcmp(p->field_reason,"copy_mismatch")?"field_copy_mismatch":"rupee_fields";
+        p->width=8;if(!p->capacity||p->capacity>9999)return "rupee_capacity_or_not_owned";
+    }else if(id==BGH_EASY){
+        uint64_t data=0,player=0,owner=0;unsigned char b[16];uint32_t saved=0;
+        if(bgh_plan_field(c,p,BGH_MAGIC_CAP_KEY,&p->capacity_addr,&p->capacity)&&bgh_plan_field(c,p,BGH_MAGIC_KEY,&data,&saved)&&
+           (p->capacity==240||p->capacity==480)&&saved<=p->capacity&&
+           bgh_ptr(c,components+0x358,&player)&&bgh_vt(c,player,BGH_MAGIC_VT)&&
+           bgh_ptr(c,player+24,&owner)&&owner==p->actor&&
+           bgh_read_exact(c,player+0x1bb0,b,sizeof b)==BGH_READ_OK&&
+           bgh_read_le(b,4)==BGH_MAGIC_KEY&&bgh_read_le(b+4,4)==BGH_MAGIC_CAP_KEY){
+            uint32_t mcur=(uint32_t)bgh_read_le(b+12,4);
+            if(mcur<p->capacity){
+                p->component=player;p->current=mcur;p->addr=player+0x1bbc;p->width=4;
+                if(p->current>p->capacity||!bgh_write_mapped(c,p->addr,p->width)||(p->addr&3u))return "value_or_write_mapping_rejected";
+                return NULL;
+            }
+        }
+        if(bgh_plan_field(c,p,BGH_BOMBS_CAP_KEY,&p->capacity_addr,&p->capacity)&&bgh_plan_field(c,p,BGH_BOMBS_KEY,&p->addr,&p->current)&&p->capacity>0&&p->capacity<=50&&p->current<p->capacity){
+            p->width=8;
+            if(!bgh_write_mapped(c,p->addr,p->width)||(p->addr&3u))return "value_or_write_mapping_rejected";
+            return NULL;
+        }
+        if(bgh_plan_field(c,p,BGH_ARROWS_CAP_KEY,&p->capacity_addr,&p->capacity)&&bgh_plan_field(c,p,BGH_ARROWS_KEY,&p->addr,&p->current)&&p->capacity>0&&p->capacity<=100&&p->current<p->capacity){
+            p->width=8;
+            if(!bgh_write_mapped(c,p->addr,p->width)||(p->addr&3u))return "value_or_write_mapping_rejected";
+            return NULL;
+        }
+        if(bgh_plan_field(c,p,BGH_SEEDS_CAP_KEY,&p->capacity_addr,&p->capacity)&&bgh_plan_field(c,p,BGH_SEEDS_KEY,&p->addr,&p->current)&&p->capacity>0&&p->capacity<=100&&p->current<p->capacity){
+            p->width=8;
+            if(!bgh_write_mapped(c,p->addr,p->width)||(p->addr&3u))return "value_or_write_mapping_rejected";
+            return NULL;
+        }
         if(!bgh_plan_field(c,p,BGH_BOMBS_CAP_KEY,&p->capacity_addr,&p->capacity)||!bgh_plan_field(c,p,BGH_BOMBS_KEY,&p->addr,&p->current))return p->field_reason&&!strcmp(p->field_reason,"copy_mismatch")?"field_copy_mismatch":"bomb_fields";
         p->width=8;if(!p->capacity||p->capacity>50)return "bomb_capacity_or_not_owned";
     }else if(id==BGH_AGE){
