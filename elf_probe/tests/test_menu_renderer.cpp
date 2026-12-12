@@ -38,7 +38,7 @@ static bool g_set_vis = true, g_set_x = true, g_set_y = true;
 static float screen_w = 1920, screen_h = 1080;
 static void log_line(const char*, ...) {}
 static bool write_file_once(const char* path, const unsigned char* bytes, unsigned len) {
-    assert(std::strncmp(path, "/Temp/bgh047_", 13) == 0);
+    assert(std::strncmp(path, "/Temp/bgh047_", 14) == 0);
     assert(len > 8 && bytes[0] == 0x89);
     if (asset_fail_once) { asset_fail_once = false; return false; }
     files++;
