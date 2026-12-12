@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Original V0.2.0 bounded READ-ONLY candidate sampler; reused in V0.2.2.
+ * Original V0.2.0 bounded READ-ONLY candidate sampler; reused in V0.2.3.
  * This header provides only reads. Separate refill code has additional gates. Layout from src/bgh_v024_age.h, bgh_cheats_ps5.h and
  * Longshot v3.0.0 host/hos_main.c (blob 40ff36199d377560e4aa9b3c2fd936387001d3fb).
  * All values are candidates until the running guest build is independently

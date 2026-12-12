@@ -128,7 +128,7 @@ static int mono_ms(uint64_t *ms);
 struct pad_probe { int fd; unsigned packets, rejected, errors, combos; uint64_t since; };
 static void toast(const char *message){
     struct {char reserved[45];char message[3075];} req={0};
-    snprintf(req.message,sizeof req.message,"bawertL Zelda ELF Probe V0.2.2\n%s",message);
+    snprintf(req.message,sizeof req.message,"bawertL Zelda ELF Probe V0.2.3\n%s",message);
     int rc=sceKernelSendNotificationRequest(0,&req,sizeof req,0);
     report("NOTIFY rc=0x%x message=%s\n",(unsigned)rc,message);
 }
@@ -427,10 +427,58 @@ static struct vm_region *action_maps(pid_t pid,size_t *count){
         free(buf);if(valid&&*count)return maps;free(maps);*count=0;return NULL;
     }return NULL;
 }
+/* Capture the public SDK result immediately. errno is advisory: SDK v0.43
+ * does not promise to preserve the originating failure across cleanup. */
+struct bgh_write_diag {const char *guard;int sdk_called,sdk_rc,saved_errno;};
+static struct bgh_write_diag write_diag;
 static int game_copyin(void *opaque,uint64_t addr,const void *data,size_t size){
-    pid_t pid=*(const pid_t*)opaque;
-    if(write_disabled||game_read_disabled||pid<=0||pid==getpid()||(size!=4&&size!=8))return -1;
-    return mdbg_copyin(pid,data,(intptr_t)addr,size);
+    write_diag=(struct bgh_write_diag){.guard="none"};
+    pid_t pid=opaque?*(const pid_t*)opaque:0;
+    if(write_disabled)write_diag.guard="write_disabled";
+    else if(game_read_disabled)write_diag.guard="read_disabled";
+    else if(pid<=0||pid==getpid())write_diag.guard="invalid_pid";
+    else if(size!=4&&size!=8)write_diag.guard="invalid_width";
+    else if(!data)write_diag.guard="null_buffer";
+    if(strcmp(write_diag.guard,"none"))return -1;
+    write_diag.sdk_called=1;
+    errno=0;
+    int rc=mdbg_copyin(pid,data,(intptr_t)addr,size);
+    int saved=errno;
+    write_diag.sdk_rc=rc;write_diag.saved_errno=saved;
+    return rc;
+}
+static void refill_region(unsigned id,const struct bgh_read_context *c,const struct bgh_refill_plan *p){
+    uint64_t host=BGH_HOST_BASE+p->addr;
+    for(size_t i=0;i<c->map_count;i++){
+        const struct vm_region *m=&c->maps[i];
+        if((m->prot&7u)==3u&&m->start<=host&&host<m->end&&p->width<=m->end-host){
+            report("REFILL REGION id=%u guest=0x%" PRIx64 " host=0x%" PRIx64 " len=%u region=0x%" PRIx64 "-0x%" PRIx64 " prot=0x%x type=%d snapshot=prewrite\n",id,p->addr,host,p->width,m->start,m->end,m->prot,m->type);return;
+        }
+    }
+    report("REFILL REGION id=%u not_found\n",id);
+}
+/* Observe a failed SDK call once, never retry it. New target check and VM
+ * snapshot before reading; report values only if the target is still the same.
+ * A matching value does not exclude a race or a transient/partial write. */
+static int refill_post_error(unsigned id,struct bgh_read_context *c,const struct bgh_refill_plan *p,const struct observed *expected){
+    int same=confirm_target(expected,watch_list);
+    const char *status="target_changed";unsigned char raw[8]={0};
+    size_t count=0;struct vm_region *fresh=NULL;
+    if(same){
+        if(game_read_disabled)status="read_disabled";
+        else if(!(fresh=action_maps(expected->pid,&count)))status="vm_snapshot_failed";
+        else{
+            const struct vm_region *old=c->maps;size_t old_count=c->map_count;
+            c->maps=fresh;c->map_count=count;
+            status=bgh_read_name(bgh_read_exact(c,p->addr,raw,p->width));
+            c->maps=old;c->map_count=old_count;
+        }
+        same=confirm_target(expected,watch_list);
+    }
+    free(fresh);
+    if(same&&!strcmp(status,"ok"))report("REFILL POST_ERROR id=%u post_read=ok post_val=%u post_copy=%u target_same=1; not atomic\n",id,(unsigned)bgh_read_le(raw,4),(unsigned)(p->width==8?bgh_read_le(raw+4,4):bgh_read_le(raw,4)));
+    else report("REFILL POST_ERROR id=%u post_read=%s target_same=%d\n",id,same?status:"target_changed",same);
+    return same;
 }
 static void action_notice(unsigned id,const char *status){char msg[160];snprintf(msg,sizeof msg,"%s: %s",bgh_cheat_name(id),status);toast(msg);}
 static void refill_details(unsigned id,const struct bgh_refill_plan *p){
@@ -469,8 +517,15 @@ static void refill_tick(uint64_t now){
     if(!bgh_same_plan(&a,&b)){why="state_changed_before_write";goto finish;}
     if(!confirm_target(&expected,watch_list)){why="target_changed_before_write";goto finish;}
     report("REFILL PREWRITE id=%u before=%u capacity=%u width=%u profile=structural full_build_id=UNVERIFIED\n",id,a.current,a.capacity,a.width);
+    refill_region(id,&c,&a);
+    write_diag=(struct bgh_write_diag){.guard="not_reached"};
     why=bgh_commit_refill(&c,&a,game_copyin,&rc,&attempted);
-    if(attempted&&!confirm_target(&expected,watch_list))why="target_changed_after_write";
+    if(attempted){
+        report("REFILL WRITE_CALL id=%u guard_reason=%s sdk_called=%d sdk_rc=%d saved_errno=%d errno_advisory=1\n",id,write_diag.guard,write_diag.sdk_called,write_diag.sdk_rc,write_diag.saved_errno);
+        if(!write_diag.sdk_called)why="write_guard_rejected";
+        int same=(write_diag.sdk_called&&write_diag.sdk_rc)?refill_post_error(id,&c,&a,&expected):confirm_target(&expected,watch_list);
+        if(!same)why="target_changed_after_write";
+    }
     if(!why){report("REFILL READBACK OK id=%u before=%u after=%u sdk_rc=%d calls=%u bytes=%u; in_game_effect_unverified\n",id,a.current,a.capacity,rc,c.calls,c.bytes);if(first)action_notice(id,"test ON; refill readback OK; check game");}
 finish:
     free(maps);
@@ -511,10 +566,10 @@ static void action_tick(void){
 int bgh_probe_claim(void){
     if(watch_fd>=0)return 1;
     int fd=socket(AF_INET,SOCK_DGRAM,0);
-    if(fd<0){report("BGH022 START REFUSED: socket errno=%d\n",errno);return 0;}
+    if(fd<0){report("BGH023 START REFUSED: socket errno=%d\n",errno);return 0;}
     struct sockaddr_in a={0};a.sin_family=AF_INET;a.sin_port=htons(BGH_STATUS_SOURCE_PORT);a.sin_addr.s_addr=htonl(INADDR_LOOPBACK);
     if(bind(fd,(const struct sockaddr *)&a,sizeof a)!=0){
-        int e=errno;close(fd);report("BGH022 START REFUSED: watchdog source port %u unavailable errno=%d\n",BGH_STATUS_SOURCE_PORT,e);return 0;
+        int e=errno;close(fd);report("BGH023 START REFUSED: watchdog source port %u unavailable errno=%d\n",BGH_STATUS_SOURCE_PORT,e);return 0;
     }
     watch_fd=fd;return 1;
 }
@@ -544,7 +599,7 @@ void bgh_probe_start(void){
     worker_started=1;
     open_probe_log();
     report("SINGLE ELF: observer and overlay controller share existing main loop; no new thread or process\n");
-    report("BGH022 singleton source port %u claimed before upstream worker\n",BGH_STATUS_SOURCE_PORT);
+    report("BGH023 singleton source port %u claimed before upstream worker\n",BGH_STATUS_SOURCE_PORT);
     report("WATCH persistent target gate 1 Hz; process metadata only, not foreground or guest build proof; verbose diagnostic ends after 120s\n");
     report("REFILL tests: Health, Magic, Bombs; off by default; 120 s per activation; structural profile checks; no full build-ID proof\n");
     (void)observe_init(&embedded);

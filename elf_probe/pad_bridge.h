@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * bawertL V0.2.2: local RIGHT+R3 menu-open event and fixed refill requests.
+ * bawertL V0.2.3: local RIGHT+R3 menu-open event and fixed refill requests.
  * No arbitrary buttons, credentials, game addresses or arbitrary commands are sent.
  */
 #ifndef BGH_PAD_BRIDGE_H
@@ -24,23 +24,23 @@ static inline int bgh_chord_step(struct bgh_chord *s,int connected,uint32_t butt
     return 0;
 }
 static inline void bgh_event_encode(unsigned char *p,uint64_t ms){
-    memcpy(p,"BGH022C1",8);
+    memcpy(p,"BGH023C1",8);
     for(unsigned i=0;i<8;i++)p[8+i]=(unsigned char)(ms>>(8*i));
 }
 static inline int bgh_event_valid(const unsigned char *p,size_t n,uint64_t now,uint64_t since){
-    if(n!=BGH_EVENT_SIZE||memcmp(p,"BGH022C1",8)!=0)return 0;
+    if(n!=BGH_EVENT_SIZE||memcmp(p,"BGH023C1",8)!=0)return 0;
     uint64_t ts=0;for(unsigned i=0;i<8;i++)ts|=(uint64_t)p[8+i]<<(8*i);
     return ts>=since&&ts<=now&&now-ts<=BGH_EVENT_AGE_MS;
 }
 /* Monotonic sender timestamp and target-session token (zero = inactive).
  * Local lifecycle metadata only, never a game command. */
 static inline void bgh_status_encode(unsigned char *p,uint64_t ms,uint64_t session){
-    memcpy(p,"BGH022S1",8);
+    memcpy(p,"BGH023S1",8);
     for(unsigned i=0;i<8;i++){p[8+i]=(unsigned char)(ms>>(8*i));p[16+i]=(unsigned char)(session>>(8*i));}
 }
 struct bgh_status { uint64_t stamp,session; unsigned seen; };
 static inline int bgh_status_accept(struct bgh_status *s,const unsigned char *p,size_t n,uint64_t now){
-    if(n!=BGH_STATUS_SIZE||memcmp(p,"BGH022S1",8)!=0)return 0;
+    if(n!=BGH_STATUS_SIZE||memcmp(p,"BGH023S1",8)!=0)return 0;
     uint64_t ts=0,id=0;for(unsigned i=0;i<8;i++){ts|=(uint64_t)p[8+i]<<(8*i);id|=(uint64_t)p[16+i]<<(8*i);}
     if(ts>now||now-ts>BGH_STATUS_MAX_AGE_MS||(s->seen&&ts<=s->stamp))return 0;
     s->stamp=ts;s->session=id;s->seen=1;return 1;
@@ -59,12 +59,12 @@ static inline unsigned bgh_action_id(unsigned category,unsigned row){
     return 0;
 }
 static inline void bgh_action_encode(unsigned char *p,uint64_t now,uint64_t session,unsigned id){
-    memset(p,0,BGH_ACTION_SIZE);memcpy(p,"BGH022A1",8);
+    memset(p,0,BGH_ACTION_SIZE);memcpy(p,"BGH023A1",8);
     for(unsigned i=0;i<8;i++){p[8+i]=(unsigned char)(now>>(8*i));p[16+i]=(unsigned char)(session>>(8*i));}
     p[24]=(unsigned char)id;
 }
 static inline unsigned bgh_action_accept(const unsigned char *p,size_t n,uint64_t now,uint64_t session,uint64_t *last){
-    if(n!=BGH_ACTION_SIZE||memcmp(p,"BGH022A1",8)||!session)return 0;
+    if(n!=BGH_ACTION_SIZE||memcmp(p,"BGH023A1",8)||!session)return 0;
     uint64_t ts=0,s=0;for(unsigned i=0;i<8;i++){ts|=(uint64_t)p[8+i]<<(8*i);s|=(uint64_t)p[16+i]<<(8*i);}
     if(s!=session||ts<session||ts>now||now-ts>BGH_EVENT_AGE_MS||ts<=*last)return 0;
     for(unsigned i=25;i<BGH_ACTION_SIZE;i++)if(p[i])return 0;

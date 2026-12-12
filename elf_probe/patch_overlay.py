@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Apply V0.2.2 single-start diagnostics to the exact DualSense Overlay v1.0.1 source.
+"""Apply V0.2.3 single-start diagnostics to the exact DualSense Overlay v1.0.1 source.
 Retain its original loader, controller read path, system hooks and offsets.
 """
 import argparse
@@ -55,8 +55,8 @@ def transform(text):
     # source for provenance and the original upstream helpers. Exact source
     # hash/anchor checks in the patch driver prevent applying to other versions.
     replace('    if (p.buttons != g_last_buttons) {',
-            '    if (false) { // BGH022: disable only controller sprite painting.\n    if (p.buttons != g_last_buttons) {')
-    replace('\n}\n\nvoid application_update_hook(MonoObject* instance) {', '\n    } // BGH022 controller painting only\n}\n\nvoid application_update_hook(MonoObject* instance) {')
+            '    if (false) { // BGH023: disable only controller sprite painting.\n    if (p.buttons != g_last_buttons) {')
+    replace('\n}\n\nvoid application_update_hook(MonoObject* instance) {', '\n    } // BGH023 controller painting only\n}\n\nvoid application_update_hook(MonoObject* instance) {')
     return text
 
 def replace_once(text, old, new):

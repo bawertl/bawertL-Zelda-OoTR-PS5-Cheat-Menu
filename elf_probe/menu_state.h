@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * V0.2.2: three experimental refill requests; all other actions unavailable.
+ * V0.2.3: three experimental refill requests; all other actions unavailable.
  */
 #ifndef BGH_MENU_STATE_H
 #define BGH_MENU_STATE_H

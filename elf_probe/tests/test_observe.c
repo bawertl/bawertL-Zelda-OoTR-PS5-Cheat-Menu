@@ -19,9 +19,16 @@
 static unsigned ticks, notices, map_calls, path_calls;
 static int scenario, map_failure, source_fd=-1;
 static unsigned guest_copy_calls,guest_copy_mode;
+#ifdef TEST_EMBEDDED
+#include "refill_fixture.h"
+static struct fixture refill_fixture;
+static int mock_write_errno;
+static unsigned mock_write_calls, post_error_reads;
+#endif
 int mdbg_copyout(pid_t pid,intptr_t addr,void *buf,size_t len){
     assert(pid==1234);
 #ifdef TEST_EMBEDDED
+    if(guest_copy_mode==4){guest_copy_calls++;if(mock_write_calls)post_error_reads++;return read_mem(&refill_fixture,(uint64_t)addr,buf,len);}
     if(guest_copy_mode==3){assert((uint64_t)addr==BGH_HOST_BASE+BGH_MAIN&&len==8);guest_copy_calls++;memset(buf,0,len);return 0;}
 #endif
     assert((uint64_t)addr==BGH_HOST_BASE+BGH_GAMEDATA_SLOT&&len==8);
@@ -30,7 +37,12 @@ int mdbg_copyout(pid_t pid,intptr_t addr,void *buf,size_t len){
     if(guest_copy_mode==2&&guest_copy_calls==2)scenario=1;
     memset(buf,0,len);return 0;
 }
-int mdbg_copyin(pid_t pid,const void *buf,intptr_t addr,size_t len){(void)pid;(void)buf;(void)addr;(void)len;assert(!"unexpected write");return -1;}
+int mdbg_copyin(pid_t pid,const void *buf,intptr_t addr,size_t len){
+#ifdef TEST_EMBEDDED
+    if(guest_copy_mode==4){assert(pid==1234);mock_write_calls++;int rc=write_mem(&refill_fixture,(uint64_t)addr,buf,len);if(mock_write_errno){errno=mock_write_errno;return -1;}return rc;}
+#endif
+    (void)pid;(void)buf;(void)addr;(void)len;assert(!"unexpected write");return -1;
+}
 #ifdef TEST_EMBEDDED
 static int watch_dst=-1, hide_target=0;
 #endif
@@ -52,6 +64,9 @@ int sysctl(const int *m,unsigned int len,void *out,size_t *n,const void *in,size
         struct kinfo_vmentry v[20]={0};
         for(unsigned j=0;j<20;j++)v[j]=(struct kinfo_vmentry){.kve_structsize=sizeof v[j],.kve_start=0x1000+j*0x10000,.kve_end=0x1000+j*0x10000+(j+1)*0x100,.kve_protection=3};
         v[19].kve_start=BGH_HOST_BASE;v[19].kve_end=BGH_GUEST_DATA+8;
+#ifdef TEST_EMBEDDED
+        if(guest_copy_mode==4){v[18].kve_start=maps[0].start;v[18].kve_end=maps[0].end;v[18].kve_protection=1;v[19].kve_start=maps[1].start;v[19].kve_end=maps[1].end;v[19].kve_protection=3;v[19].kve_type=4;}
+#endif
         if(!out){*n=sizeof v;return 0;}
         map_calls++;assert(*n>=sizeof v+sizeof v/2);
         if(map_failure==1&&map_calls==1){errno=ENOMEM;return -1;}
@@ -169,6 +184,32 @@ int main(void){
     active_until[BGH_BOMBS]=ms;refill_last=0;action_tick();assert(!active_until[BGH_BOMBS]);
     active_until[BGH_MAGIC]=ms+10000;hide_target=1;ticks+=20;watch_tick();action_tick();assert(!watch_session&&!active_until[BGH_MAGIC]);hide_target=0;
     puts("Post-observation local request, rejected endpoint/profile, user OFF, expiry and target-session cancellation passed");
+    /* Real embedded request -> resolver -> commit -> SDK wrapper -> readback.
+     * The SDK itself is mocked; no real target is accessed on the host. */
+    ticks+=20;watch_tick();action_tick();assert(watch_session);
+    guest_copy_mode=4;init(&refill_fixture);mock_write_calls=post_error_reads=0;mock_write_errno=0;write_disabled=game_read_disabled=0;
+    pid_t test_pid=1234;unsigned char test_buf[8]={0};
+    assert(game_copyin(&test_pid,BGH_HOST_BASE+CUR+8,test_buf,2)==-1&&!write_diag.sdk_called&&!strcmp(write_diag.guard,"invalid_width"));
+    game_read_disabled=1;assert(game_copyin(&test_pid,BGH_HOST_BASE+CUR+8,test_buf,4)==-1&&!write_diag.sdk_called&&!strcmp(write_diag.guard,"read_disabled"));game_read_disabled=0;
+    assert(!mock_write_calls);
+    struct bgh_read_context fixture_context=ctx(&refill_fixture);struct bgh_refill_plan fixture_plan;
+    assert(!bgh_resolve_refill(&fixture_context,BGH_MAGIC,&fixture_plan));
+    for(int mode=0;mode<5;mode++){
+        init(&refill_fixture);clear_actions();write_disabled=game_read_disabled=0;mock_write_calls=post_error_reads=0;
+        /* success, EPERM, EFAULT, SDK success/no copy, SDK success/partial copy */
+        refill_fixture.mode=mode==0?0:mode<=2?1:mode==3?2:3;
+        mock_write_errno=mode==1?EPERM:mode==2?EFAULT:0;
+        unsigned id=mode<3?BGH_MAGIC:BGH_BOMBS;
+        ticks+=20;ms=(uint64_t)ticks*50;bgh_action_encode(command,ms,watch_session,id);
+        assert(sendto(source_fd,command,sizeof command,0,(struct sockaddr*)&d,sizeof d)==sizeof command);action_tick();
+        assert(mock_write_calls==1&&write_diag.sdk_called==1&&!strcmp(write_diag.guard,"none")&&write_diag.saved_errno==mock_write_errno);
+        assert(post_error_reads==2); /* double readback or one bounded post-error double read */
+        if(mode==0){assert(!write_disabled&&active_until[id]&&bgh_read_le(refill_fixture.mem+PLAYER-H+0x1bbc,4)==240);}
+        else{assert(write_disabled&&!active_until[id]);if(mode<=2)assert(write_diag.sdk_rc==-1&&bgh_read_le(refill_fixture.mem+PLAYER-H+0x1bbc,4)==100);else assert(write_diag.sdk_rc==0);}
+        ticks++;ms=(uint64_t)ticks*50;bgh_action_encode(command,ms,watch_session,mode==0?id:BGH_HEALTH);
+        assert(sendto(source_fd,command,sizeof command,0,(struct sockaddr*)&d,sizeof d)==sizeof command);action_tick();assert(!active_until[id]&&!active_until[BGH_HEALTH]&&mock_write_calls==1);
+    }
+    puts("Embedded write path: guard, success/OFF, EPERM, EFAULT, no-copy, partial-copy, global stop passed");
 #endif
     close(source_fd);
     puts("Mock scenarios passed: unique target, valid local event, ambiguity, VM retry/malformed record"
