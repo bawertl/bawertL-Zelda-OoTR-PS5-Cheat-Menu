@@ -100,7 +100,7 @@ def shell(title, show_flags=False):
     rr((5, 7, W - 6, H - 3), 28, (0, 0, 0, 55))
     rr((9, 3, W - 10, H - 8), 24, (22, 25, 32, 246), (255, 255, 255, 46), 1)
     text(26, 20, 'bawertL Zelda OoTR Cheat Menu', 25, white, True)
-    text(26, 52, '0.2.7 Etappe 3  |  PS5 ELF', 14, soft)
+    text(26, 52, '0.2.7 Etappe 4  |  PS5 ELF', 14, soft)
 
     counter_right = 858 if show_flags else 1048
     rr((counter_right - 142, 21, counter_right, 51), 15, (37, 40, 47, 255), (79, 84, 96, 255), 1)
