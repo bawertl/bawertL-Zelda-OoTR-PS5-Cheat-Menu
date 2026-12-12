@@ -50,12 +50,14 @@ static inline uint64_t bgh_status_live(const struct bgh_status *s,uint64_t now){
 }
 /* Fixed, local action IDs. No address, value, PID or native call in packet. */
 #define BGH_ACTION_SIZE 32u
-#define BGH_ACTION_COUNT 3u
-enum bgh_cheat_id { BGH_HEALTH=1, BGH_MAGIC=2, BGH_BOMBS=3 };
+#define BGH_ACTION_COUNT 5u
+enum bgh_cheat_id { BGH_HEALTH=1, BGH_MAGIC=2, BGH_BOMBS=3, BGH_EASY=4, BGH_AGE=5 };
 static inline unsigned bgh_action_id(unsigned category,unsigned row){
     if(category==0&&row==0)return BGH_HEALTH;
     if(category==0&&row==1)return BGH_MAGIC;
     if(category==1&&row==1)return BGH_BOMBS;
+    if(category==3&&row==0)return BGH_AGE;
+    if(category==4&&row==0)return BGH_EASY;
     return 0;
 }
 static inline void bgh_action_encode(unsigned char *p,uint64_t now,uint64_t session,unsigned id){

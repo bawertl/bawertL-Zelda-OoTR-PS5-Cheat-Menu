@@ -1,8 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Experimental, fixed refill operations for the documented 1.1.1 guest profile.
- * Layout facts cross-checked against original src/bgh_cheats_ps5.h and
- * PracticeROM/sloperina (GPL-3.0), src/ootgz/{z64hd_builds.h,link.c,cheats.c,gamedata.c},
- * docs/FINDINGS.md. Independent implementation; source identities in README.
+ * Experimental, fixed refill and toggle operations for the documented 1.1.1 guest profile.
+ * Layout facts cross-checked against original src/bgh_cheats_ps5.h, src/bgh_v024_age.h,
+ * src/bgh_v025_controls.h and PracticeROM/sloperina (GPL-3.0),
+ * src/ootgz/{z64hd_builds.h,link.c,cheats.c,gamedata.c}, docs/FINDINGS.md.
+ * Independent implementation; source identities in README.
  * No executable writes, native calls, general address interface or save file edits.
  */
 #ifndef BGH_GAME_WRITE_PROBE_H
@@ -25,8 +26,25 @@
 struct bgh_player_path_diag {const char *stage,*read_status;uint64_t vt;};
 struct bgh_player_diag {struct bgh_player_path_diag paths[BGH_PLAYER_PATHS];const char *stage;};
 struct bgh_player_objects {uint64_t entity,components,movement,wrapper;};
-struct bgh_refill_plan {uint64_t addr,actor,manager,capacity_addr,wrapper,component;uint32_t current,capacity,width;struct bgh_player_diag diag;const char *field_reason;uint32_t field_key;};
-static inline const char *bgh_cheat_name(unsigned id){return id==BGH_HEALTH?"Health":id==BGH_MAGIC?"Magic":id==BGH_BOMBS?"Bombs":"Unknown";}
+struct bgh_refill_plan {
+    uint64_t addr,actor,manager,capacity_addr,wrapper,component;
+    uint32_t current,capacity,width;
+    uint8_t write_value[8];
+    int has_explicit_value;
+    struct bgh_player_diag diag;
+    const char *field_reason;
+    uint32_t field_key;
+};
+static inline const char *bgh_cheat_name(unsigned id){
+    switch(id){
+    case BGH_HEALTH:return "Health";
+    case BGH_MAGIC:return "Magic";
+    case BGH_BOMBS:return "Bombs";
+    case BGH_EASY:return "Easy Mode";
+    case BGH_AGE:return "Switch Age";
+    default:return "Unknown";
+    }
+}
 static inline int bgh_heap_pointer(uint64_t a){return !(a&7u)&&a>=BGH_HEAP_MIN&&bgh_guest_range(a,8);}
 static inline int bgh_ptr(struct bgh_read_context *c,uint64_t a,uint64_t *p){return bgh_read_u64(c,a,p)==BGH_READ_OK&&bgh_heap_pointer(*p);}
 static inline int bgh_guest_ptr(struct bgh_read_context *c,uint64_t a,uint64_t *p){return bgh_read_u64(c,a,p)==BGH_READ_OK&&!(*p&7u)&&bgh_guest_range(*p,8);}
@@ -67,6 +85,29 @@ static inline const char *bgh_int_field(struct bgh_read_context *c,uint64_t mgr,
         if(bgh_read_le(obj+28,4)!=bgh_read_le(obj+32,4))return "copy_mismatch";
         *addr=a+28;*value=(uint32_t)bgh_read_le(obj+28,4);return NULL;
     }return cap<=32?"not_found":"probe_limit";
+}
+static inline const char *bgh_bool_slot_addr(struct bgh_read_context *c,uint64_t mgr,uint32_t key,uint64_t *addr,int *value){
+    unsigned char hdr[48],bucket[8],v=0;
+    enum bgh_read_result r=bgh_read_exact(c,mgr,hdr,sizeof hdr);
+    if(r!=BGH_READ_OK)return bgh_read_name(r);
+    uint64_t entries=bgh_read_le(hdr+24,8),table=bgh_read_le(hdr+32,8);
+    uint32_t count=(uint32_t)bgh_read_le(hdr+16,4),size=(uint32_t)bgh_read_le(hdr+44,4);
+    if(!count||!size||count>BGH_TABLE_CAP||size>BGH_TABLE_CAP||(entries&7u)||(table&7u)||
+       !bgh_guest_range(entries,(size_t)count*24u)||!bgh_guest_range(table,(size_t)size*8u))return "bool_table_layout";
+    for(uint32_t i=0,slot=key%size;i<size&&i<BGH_BOOL_PROBE_CAP;i++,slot=(slot+1)%size){
+        r=bgh_read_exact(c,table+(uint64_t)slot*8,bucket,sizeof bucket);
+        if(r!=BGH_READ_OK)return bgh_read_name(r);
+        uint32_t k=(uint32_t)bgh_read_le(bucket,4);
+        if(!k)return "bool_not_found";
+        if(k!=key)continue;
+        uint32_t index=(uint32_t)bgh_read_le(bucket+4,4);
+        if(index>=count)return "bool_table_index";
+        uint64_t slot_addr=entries+(uint64_t)index*24+22;
+        r=bgh_read_exact(c,slot_addr,&v,1);
+        if(r!=BGH_READ_OK)return bgh_read_name(r);
+        if(v>1)return "bool_value_invalid";
+        *addr=slot_addr;*value=(int)v;return NULL;
+    }return size<=BGH_BOOL_PROBE_CAP?"bool_not_found":"bool_probe_limit";
 }
 static inline int bgh_plan_field(struct bgh_read_context *c,struct bgh_refill_plan *p,uint32_t key,uint64_t *addr,uint32_t *value){
     p->field_key=key;p->field_reason=bgh_int_field(c,p->manager,key,addr,value);return !p->field_reason;
@@ -186,24 +227,49 @@ static inline const char *bgh_resolve_refill(struct bgh_read_context *c,unsigned
         if(bgh_read_exact(c,maximum+8,b,4)!=BGH_READ_OK)return "health_capacity";
         p->capacity=(uint32_t)bgh_read_le(b,4);p->capacity_addr=maximum+8;p->addr=life+8;p->width=4;
         if(p->capacity<4||p->capacity>80||p->capacity%4||!p->current)return "health_bounds_or_dead";
-    }else if(id==BGH_BOMBS){
+    }else if(id==BGH_BOMBS || id==BGH_EASY){
         if(!bgh_plan_field(c,p,BGH_BOMBS_CAP_KEY,&p->capacity_addr,&p->capacity)||!bgh_plan_field(c,p,BGH_BOMBS_KEY,&p->addr,&p->current))return p->field_reason&&!strcmp(p->field_reason,"copy_mismatch")?"field_copy_mismatch":"bomb_fields";
         p->width=8;if(!p->capacity||p->capacity>50)return "bomb_capacity_or_not_owned";
+    }else if(id==BGH_AGE){
+        int cur_child=0;
+        p->field_key=BGH_AGE_KEY;
+        const char *ferr=bgh_bool_slot_addr(c,p->manager,BGH_AGE_KEY,&p->addr,&cur_child);
+        if(ferr){p->field_reason=ferr;return "age_bool_field";}
+        p->current=(uint32_t)(cur_child?1u:0u);
+        p->capacity=1u;
+        p->capacity_addr=p->addr;
+        p->width=4;
+        p->has_explicit_value=1;
+        p->write_value[0]=(uint8_t)(cur_child?0u:1u);
+        p->write_value[1]=0;p->write_value[2]=0;p->write_value[3]=0;
     }else return "unknown_action";
-    if(p->current>p->capacity||p->addr==p->capacity_addr||!bgh_write_mapped(c,p->addr,p->width)||(p->addr&3u))return "value_or_write_mapping_rejected";
+    if(p->current>p->capacity||!bgh_write_mapped(c,p->addr,p->width)||(p->addr&3u))return "value_or_write_mapping_rejected";
     return NULL;
 }
-static inline int bgh_same_plan(const struct bgh_refill_plan *a,const struct bgh_refill_plan *b){return a->addr==b->addr&&a->actor==b->actor&&a->manager==b->manager&&a->wrapper==b->wrapper&&a->component==b->component&&a->capacity_addr==b->capacity_addr&&a->capacity==b->capacity&&a->current==b->current&&a->width==b->width;}
+static inline int bgh_same_plan(const struct bgh_refill_plan *a,const struct bgh_refill_plan *b){
+    return a->addr==b->addr&&a->actor==b->actor&&a->manager==b->manager&&
+           a->wrapper==b->wrapper&&a->component==b->component&&
+           a->capacity_addr==b->capacity_addr&&a->capacity==b->capacity&&
+           a->current==b->current&&a->width==b->width&&
+           a->has_explicit_value==b->has_explicit_value&&
+           (!a->has_explicit_value||memcmp(a->write_value,b->write_value,a->width)==0);
+}
 /* Read back after SDK success. Stop immediately on SDK failure; never report in-game effect here. */
 static inline const char *bgh_commit_refill(struct bgh_read_context *c,const struct bgh_refill_plan *p,int (*copyin)(void*,uint64_t,const void*,size_t),int *rc,int *attempted){
     unsigned char value[8],actual[8];
     *attempted=0;*rc=0;
-    if(!copyin||(p->width!=4&&p->width!=8)||!bgh_write_mapped(c,p->addr,p->width)||p->current>=p->capacity||!p->capacity)return "commit_rejected";
+    if(!copyin||(p->width!=4&&p->width!=8)||!bgh_write_mapped(c,p->addr,p->width)||!p->capacity)return "commit_rejected";
+    if(!p->has_explicit_value&&p->current>=p->capacity)return "commit_rejected";
     unsigned cc=c->max_calls?c->max_calls:BGH_READ_CAP,bc=c->max_bytes?c->max_bytes:BGH_READ_BYTES_CAP;
     if(cc<4u||bc<4u*p->width||c->calls>cc-4u||c->bytes>bc-4u*p->width)return "commit_budget";
     enum bgh_read_result pre=bgh_read_exact(c,p->addr,actual,p->width);
     if(pre!=BGH_READ_OK||bgh_read_le(actual,4)!=p->current||(p->width==8&&bgh_read_le(actual+4,4)!=p->current))return "current_changed_before_write";
-    for(unsigned i=0;i<p->width;i++)value[i]=(unsigned char)(p->capacity>>(8*(i%4)));
+    if(p->has_explicit_value){
+        memset(value,0,sizeof value);
+        memcpy(value,p->write_value,p->width);
+    }else{
+        for(unsigned i=0;i<p->width;i++)value[i]=(unsigned char)(p->capacity>>(8*(i%4)));
+    }
     *attempted=1;*rc=copyin(c->opaque,BGH_HOST_BASE+p->addr,value,p->width);
     if(*rc)return "sdk_write_error";
     enum bgh_read_result r=bgh_read_exact(c,p->addr,actual,p->width);

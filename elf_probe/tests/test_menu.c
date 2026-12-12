@@ -45,5 +45,7 @@ int main(void){
     TAP(BGH_RIGHT,BGH_MOVE);assert(s.row==8&&bgh_menu_page(&s)==6);
     TAP(BGH_RIGHT,BGH_MOVE);assert(s.row==16);TAP(BGH_RIGHT,BGH_MOVE);assert(s.row==24);
     TAP(BGH_RIGHT,BGH_NONE);TAP(BGH_LEFT,BGH_MOVE);assert(s.row==16);
+    assert(bgh_action_id(3,0)==BGH_AGE);
+    assert(bgh_action_id(4,0)==BGH_EASY);
     puts("Menu state tests passed: 8 categories, all catalogue rows, pagination, fixed refill and local preview toggles, repeat, disconnect and reset");return 0;
 }
