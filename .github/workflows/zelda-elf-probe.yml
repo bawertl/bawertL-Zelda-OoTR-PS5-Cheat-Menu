@@ -16,11 +16,14 @@ jobs:
           persist-credentials: false
       - name: Install build tools
         run: sudo apt-get update && sudo apt-get install -y clang-18 lld-18 unzip cmake meson pkg-config python3-pyelftools xxd wget
-      - name: Host diagnostic and combined-loop tests
+      - name: Regenerate localized menu assets and run host tests
         env:
           CC_CLANG: clang-18
           CXX_CLANG: clang++-18
-        run: bash elf_probe/tests/run_host_tests.sh
+        run: |
+          python3 -m pip install --quiet pillow || sudo apt-get install -y python3-pil
+          python3 elf_probe/generate_menu_assets.py
+          bash elf_probe/tests/run_host_tests.sh
       - name: Fetch pinned original overlay and integrate diagnostic worker
         run: |
           git clone --quiet --depth 1 --branch v1.0.1 https://github.com/erickdavestech/ps5-dualsense-overlay.git /tmp/bgh-overlay
