@@ -188,7 +188,7 @@ bool bgh_menu_assets_ready() {
         return false;
     }
     for (const auto& a : bgh_assets) {
-        char path[192]; std::snprintf(path, sizeof path, "%s/bgh047_%s", g_asset_dir, a.name);
+        char path[192]; std::snprintf(path, sizeof path, "%s/bgh048_%s", g_asset_dir, a.name);
         if (!write_file_once(path, a.bytes, a.size)) { log_line("BGH048 menu asset write failed: %s", a.name); return false; }
     }
     ready = true;
@@ -208,7 +208,7 @@ bool bgh_widget(MonoObject* root, unsigned i, const char* file, float x, float y
         log_line("BGH048 adopted widget index=%u", i);
         return true;
     }
-    char uri[192]; std::snprintf(uri, sizeof uri, "file://%s/bgh047_%s", g_asset_dir, file);
+    char uri[192]; std::snprintf(uri, sizeof uri, "file://%s/bgh048_%s", g_asset_dir, file);
     MonoObject* box = create_imagebox(id, g_bgh_x + x * g_bgh_scale, g_bgh_y + y * g_bgh_scale,
                                       w * g_bgh_scale, h * g_bgh_scale, uri, true);
     if (!box) { log_line("BGH048 create_imagebox failed index=%u", i); return false; }
