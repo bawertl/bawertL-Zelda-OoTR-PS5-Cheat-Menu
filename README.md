@@ -45,10 +45,6 @@ Whether you want to explore Hyrule at your own pace, enjoy the story without unn
 
 *Built for players. Designed for simplicity.*
 
-### ⭐ Enjoying this project?
-
-If you like my work, please leave a ⭐ on GitHub. It's free and motivates me to create more projects for the community!
-
 <p align="center">
   <a href="https://github.com/bawertl/bawertL-Zelda-OoTR-PS5-Cheat-Menu/releases/latest"><img src="https://img.shields.io/badge/DOWNLOAD-LATEST_RELEASE-238636?style=for-the-badge" alt="Download Latest Release"></a>
   <a href="https://ko-fi.com/bawertl"><img src="https://img.shields.io/badge/Buy_me_a_coffee-Ko--fi-FF5E5B?style=for-the-badge&amp;logo=ko-fi&amp;logoColor=white" alt="Support Development"></a>
@@ -56,13 +52,19 @@ If you like my work, please leave a ⭐ on GitHub. It's free and motivates me to
 
 ---
 
-## 📸 In-Game Preview — V0.3.0
+## 📸 In-Game Preview (previous version V0.2.6)
 
-![bawertL Zelda OoTR Cheat Menu V0.3.0 — English main menu](cheat-menu-v030-main.png)
+### 🇬🇧 English — V0.2.6 (Easy Mode enabled)
 
-**Freedom & Adventure Update — English main menu.**
+![English V0.2.6 menu on PS5](cheat-menu-v026-en.jpg)
 
-English and German are both available. Switch instantly using the **DE / EN** buttons in the top-right corner of the menu.
+### 🇩🇪 Deutsch — V0.2.6
+
+![German V0.2.6 menu on PS5](cheat-menu-v026-de.jpg)
+
+Historical photos of the developer's V0.2.6 PS5 menu, perspective-corrected, sharpened and compressed for readability. No menu labels or content have been altered.
+
+The V0.3.0 interface has been redesigned; these are not screenshots of the new version.
 
 The visual style is based on my own [Apple Design Skill](https://github.com/bawertl/Apple-Design-Skill).
 
@@ -248,7 +250,7 @@ Included tools: `INSTALL.cmd` (install/update), `VERIFY.cmd` (verify local build
 
 ## ✅ Development & Testing Status
 
-The developer tested the V0.2.7 development builds on PS5 firmware 13.60: the redesigned menu, Easy Mode 2× / 1×, speed steps, instant time changes, learned song playback, Epona, DE/EN and the English wallet correction. The dev4 shop was reported working, including regular Deku Nuts; not every item was individually documented. Combined Noclip & Fly remains experimental. V0.3.0 retains the dev4 gameplay implementation. The developer built and launched V0.3.0 on PS5, photographed its main menu and approved it for publication. Not every function was independently retested in the final build.
+The developer tested the V0.2.7 development builds on PS5 firmware 13.60: the redesigned menu, Easy Mode 2× / 1×, speed steps, instant time changes, learned song playback, Epona, DE/EN and the English wallet correction. The dev4 shop was reported working, including regular Deku Nuts; not every item was individually documented. Combined Noclip & Fly remains experimental. V0.3.0 retains the dev4 gameplay implementation; the renamed release build itself still needs its final PS5 smoke test.
 
 **Local checks passed:** 15 synthetic installation/rollback scenarios, including dev4 migration, C/C++ menu, navigation, song timing and simulated shop grants. These are not real console builds or game grants.
 
