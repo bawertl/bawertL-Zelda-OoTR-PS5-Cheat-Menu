@@ -1,4 +1,4 @@
-name: Zelda V0.4.0 Native UI Tests
+name: Zelda V0.4.0 Native UI Tests and Host Artifact
 
 on:
   push:
@@ -17,6 +17,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     strategy:
+      fail-fast: false
       matrix:
         compiler: [g++, clang++]
     steps:
@@ -25,3 +26,28 @@ jobs:
         env:
           CXX: ${{ matrix.compiler }}
         run: bash ui_v040/run_tests.sh
+  ui-artifact:
+    needs: ui-tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Package verified Linux UI module
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifact/source
+          cp -a ui_v040/. artifact/source/
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic -c ui_v040/menu.cpp -o artifact/menu.o
+          ar rcs artifact/libzelda_ui.a artifact/menu.o
+          rm artifact/menu.o
+          g++ -std=c++17 -Wall -Wextra -Werror -pedantic ui_v040/menu.cpp ui_v040/tests/test_menu.cpp -o artifact/ui_test
+          artifact/ui_test "$RUNNER_TEMP/zelda-ui-language.txt" | tee artifact/test-result.txt
+          printf '%s\n' 'V0.4.0 native UI module for Linux x86-64.' 'Not a PS5 executable or in-game overlay. No game integration.' "Commit: $GITHUB_SHA" > artifact/BUILD_INFO.txt
+          (cd artifact && find . -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt)
+      - name: Upload UI host artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Zelda-V0.4.0-Native-UI-LINUX-HOST
+          path: artifact/
+          if-no-files-found: error
