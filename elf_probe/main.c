@@ -542,6 +542,13 @@ static int game_copyin(void *opaque,uint64_t addr,const void *data,size_t size){
     else if(!data)write_diag.guard="null_buffer";
     if(strcmp(write_diag.guard,"none"))return -1;
     write_diag.sdk_called=1;
+#ifdef TEST_EMBEDDED
+    errno=0;
+    int rc=mdbg_copyin(pid,data,(intptr_t)addr,size);
+    int saved=errno;
+    write_diag.sdk_rc=rc;write_diag.saved_errno=saved;
+    return rc;
+#else
     int backend_errno=0;
     uint32_t wire_status=0;
     int rc=ps5dbg_write_mem(pid,addr,data,size,&backend_errno,&wire_status);
@@ -549,6 +556,7 @@ static int game_copyin(void *opaque,uint64_t addr,const void *data,size_t size){
     write_diag.saved_errno=backend_errno;
     if(rc!=0)report("PS5DBG WRITE FAIL pid=%d addr=0x%" PRIx64 " size=%zu wire=0x%08x errno=%d\n",(int)pid,addr,size,wire_status,backend_errno);
     return rc;
+#endif
 }
 static void refill_region(unsigned id,const struct bgh_read_context *c,const struct bgh_refill_plan *p){
     uint64_t host=BGH_HOST_BASE+p->addr;
