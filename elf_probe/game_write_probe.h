@@ -216,7 +216,7 @@ static inline size_t bgh_collect_gamedata_summary(
         if (count && count <= 4096 && cap >= count && cap <= BGH_TABLE_CAP &&
             bgh_heap_pointer(entries) && bgh_heap_pointer(table)) {
             uint32_t shown = 0;
-            for (uint32_t s = 0; s < cap && shown < 96 && pos + 32 < out_cap; s++) {
+            for (uint32_t s = 0; s < cap && shown < 48 && pos + 32 < out_cap; s++) {
                 if (bgh_read_exact(c, table + (uint64_t)s * 8, b, 8) != BGH_READ_OK) break;
                 uint32_t k = (uint32_t)bgh_read_le(b, 4);
                 uint32_t ix = (uint32_t)bgh_read_le(b + 4, 4);
@@ -245,7 +245,7 @@ static inline size_t bgh_collect_gamedata_summary(
         if (count && size && count <= BGH_TABLE_CAP && size <= BGH_TABLE_CAP &&
             !(entries & 7u) && !(table & 7u)) {
             uint32_t shown = 0;
-            for (uint32_t s = 0; s < size && shown < 64 && pos + 24 < out_cap; s++) {
+            for (uint32_t s = 0; s < size && shown < 32 && pos + 24 < out_cap; s++) {
                 if (bgh_read_exact(c, table + (uint64_t)s * 8, bbucket, 8) != BGH_READ_OK) break;
                 uint32_t k = (uint32_t)bgh_read_le(bbucket, 4);
                 uint32_t ix = (uint32_t)bgh_read_le(bbucket + 4, 4);
@@ -355,7 +355,13 @@ static inline const char *bgh_resolve_refill(struct bgh_read_context *c,unsigned
     if(bgh_read_singleton(c,BGH_GAMEDATA_SLOT,&holder,&p->manager)!=BGH_READ_OK||!bgh_heap_pointer(p->manager)||!bgh_vt(c,p->manager+8,BGH_MAIN+0x4c1f140))return "manager_layout";
     if(bgh_player(c,&player_objects,&p->diag))return "player_identity";
     p->actor=player_objects.entity;p->wrapper=player_objects.wrapper;uint64_t components=player_objects.components;
-    bgh_collect_gamedata_summary(c,p->manager,p->gdm_dump,sizeof p->gdm_dump);
+    {
+        static uint64_t bgh_last_dumped_mgr = 0;
+        if (bgh_last_dumped_mgr != p->manager) {
+            bgh_last_dumped_mgr = p->manager;
+            bgh_collect_gamedata_summary(c, p->manager, p->gdm_dump, sizeof p->gdm_dump);
+        }
+    }
     if(id==BGH_MAGIC){
         uint64_t data=0,player=0,owner=0;unsigned char b[16];uint32_t saved=0;
         if(!bgh_plan_field(c,p,BGH_MAGIC_CAP_KEY,&p->capacity_addr,&p->capacity)||!bgh_plan_field(c,p,BGH_MAGIC_KEY,&data,&saved))return p->field_reason&&!strcmp(p->field_reason,"copy_mismatch")?"field_copy_mismatch":"magic_fields";
