@@ -77,7 +77,7 @@ def home():
         img=img.resize((w*S,h*S),Image.Resampling.LANCZOS)
         im.alpha_composite(img,(int(x*S),int(y*S)))
     text(28,27,'bawertL Zelda OoTR Cheat Menu',25,white,True)
-    text(28,62,'DESIGN V0.4.3  |  LAYOUTTEST',14,soft)
+    text(28,62,'DESIGN V0.4.4  |  CONTROLLER NAV',14,soft)
     rr((678,37,818,68),15,card)
     text(692,46,'— / — aktiv',14,pale,True)
     text(900,18,'Language',12,soft,True)
@@ -136,7 +136,7 @@ def main():
     (args.output.parent/'menu_catalog.h').write_text('/* SPDX-License-Identifier: GPL-3.0-only; generated from menu_catalog.json */\n#ifndef BGH_MENU_CATALOG_H\n#define BGH_MENU_CATALOG_H\n#define BGH_MENU_ITEMS '+str(len(CAT))+'u\n#define BGH_ROWS_PER_PAGE '+str(PER)+'u\n#define BGH_DETAIL_PAGES '+str(n)+'u\nstatic const unsigned bgh_row_counts[]={'+','.join(map(str,counts))+'};\nstatic const unsigned bgh_page_starts[]={'+','.join(map(str,starts))+'};\n#endif\n')
     result=['/* SPDX-License-Identifier: GPL-3.0-only */','/* Generated real in-game UI textures. */','#ifndef BGH_MENU_ASSETS_H','#define BGH_MENU_ASSETS_H','#include "menu_catalog.h"']
     for k,v in dict(MENU_W=W,MENU_H=H,CARD_X=X,CARD_Y=Y,CARD_W=CW,CARD_H=CH,CARD_GX=GX,CARD_GY=GY,ROW_X=RX,ROW_Y=RY,ROW_W=RW,ROW_H=RH,ROW_GY=RG,MSG_X=MX,MSG_Y=MY,MSG_W=MW,MSG_H=MH).items():result.append(f'#define BGH_{k} {v}')
-    imgs=[('base',home(),W,H),('selection',Image.new('RGBA',(CW*S,CH*S)),CW,CH),('row',border(RW,RH),RW,RH),('blocked',message(),MW,MH)]
+    imgs=[('base',home(),W,H),('selection',border(CW,CH),CW,CH),('row',border(RW,RH),RW,RH),('blocked',message(),MW,MH)]
     for ci,c in enumerate(CAT):
         for part in range((counts[ci]+PER-1)//PER):imgs.append((f'page{starts[ci]+part}',page(c,part),W,H))
     total=0
