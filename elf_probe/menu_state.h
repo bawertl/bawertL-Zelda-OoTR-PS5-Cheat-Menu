@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * V0.4.4: Controller navigation for all 16 visible V0.4.3 home elements
- * and existing submenu/row/page navigation. No new cheat execution or hooks.
+ * V0.4.5: Controller navigation for all 16 visible home elements,
+ * direct DE/EN switching, direct Easy Mode toggle, direct Switch Age toggle,
+ * and active/total cheat counter.
  */
 #ifndef BGH_MENU_STATE_H
 #define BGH_MENU_STATE_H
@@ -31,7 +32,9 @@ enum bgh_home_kind {
     BGH_KIND_LANG_DE = 0,
     BGH_KIND_LANG_EN = 1,
     BGH_KIND_CATEGORY = 2,
-    BGH_KIND_UNAVAILABLE = 3
+    BGH_KIND_UNAVAILABLE = 3,
+    BGH_KIND_AGE_DIRECT = 4,
+    BGH_KIND_EASY_DIRECT = 5
 };
 
 struct bgh_home_rect {
@@ -46,8 +49,8 @@ static const struct bgh_home_rect bgh_home_rects[BGH_HOME_ITEMS] = {
     /* 2: Spieler */          {  28.0f, 100.0f, 504.0f, 80.0f, BGH_KIND_CATEGORY, 0u },
     /* 3: Ausruestung/Kampf */{ 548.0f, 100.0f, 504.0f, 80.0f, BGH_KIND_CATEGORY, 1u },
     /* 4: Zeitsteuerung */    {  28.0f, 191.0f, 504.0f, 80.0f, BGH_KIND_CATEGORY, 2u },
-    /* 5: Alterswechsel */      { 548.0f, 191.0f, 504.0f, 80.0f, BGH_KIND_CATEGORY, 3u },
-    /* 6: Easy Mode */        {  28.0f, 282.0f, 504.0f, 80.0f, BGH_KIND_CATEGORY, 4u },
+    /* 5: Alterswechsel */      { 548.0f, 191.0f, 504.0f, 80.0f, BGH_KIND_AGE_DIRECT, 3u },
+    /* 6: Easy Mode */        {  28.0f, 282.0f, 504.0f, 80.0f, BGH_KIND_EASY_DIRECT, 4u },
     /* 7: Teleportation */    { 548.0f, 282.0f, 504.0f, 80.0f, BGH_KIND_CATEGORY, 5u },
     /* 8: Zeldas Wiegenlied */{  28.0f, 416.0f, 330.0f, 80.0f, BGH_KIND_UNAVAILABLE, 6u },
     /* 9: Vogelscheuchenlied*/{ 374.0f, 416.0f, 330.0f, 80.0f, BGH_KIND_UNAVAILABLE, 6u },
@@ -82,10 +85,23 @@ static const unsigned char bgh_home_nav[BGH_HOME_ITEMS][4] = {
 struct bgh_menu_state {
     struct bgh_chord chord;
     unsigned visible, detail, selected, wait_release, row, blocked, lang;
+    unsigned easy_active, age_adult;
     uint32_t previous;
 };
 
-static inline void bgh_menu_reset(struct bgh_menu_state *s) { memset(s, 0, sizeof *s); }
+static inline void bgh_menu_reset(struct bgh_menu_state *s) {
+    unsigned saved_lang = s->lang;
+    unsigned saved_easy = s->easy_active;
+    unsigned saved_age = s->age_adult;
+    memset(s, 0, sizeof *s);
+    s->lang = saved_lang;
+    s->easy_active = saved_easy;
+    s->age_adult = saved_age;
+}
+
+static inline unsigned bgh_active_cheat_count(const struct bgh_menu_state *s) {
+    return s->easy_active ? 1u : 0u;
+}
 
 static inline unsigned bgh_home_next(unsigned current, uint32_t nav) {
     if (current >= BGH_HOME_ITEMS) return 2u;
@@ -146,6 +162,8 @@ static inline enum bgh_menu_action bgh_menu_step(struct bgh_menu_state *s, int c
         unsigned kind = bgh_home_rects[s->selected].kind;
         if (kind == BGH_KIND_LANG_DE) { s->lang = 0u; s->blocked = 0; return BGH_PREVIEW; }
         if (kind == BGH_KIND_LANG_EN) { s->lang = 1u; s->blocked = 0; return BGH_PREVIEW; }
+        if (kind == BGH_KIND_EASY_DIRECT) { s->easy_active = !s->easy_active; s->blocked = 0; return BGH_PREVIEW; }
+        if (kind == BGH_KIND_AGE_DIRECT) { s->age_adult = !s->age_adult; s->blocked = 0; return BGH_PREVIEW; }
         if (kind == BGH_KIND_CATEGORY) {
             unsigned cat = bgh_home_rects[s->selected].category;
             if (cat < BGH_MENU_ITEMS && bgh_row_counts[cat] > 0) {
