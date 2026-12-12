@@ -430,6 +430,7 @@ static struct vm_region *action_maps(pid_t pid,size_t *count){
 /* ps5debug-NG CMD_PROC_WRITE client over 127.0.0.1:744.
  * Handles 12-byte header + 16-byte body, two bit-swapped status words
  * (0x80000000 = CMD_SUCCESS on the wire), and 1-second socket timeouts. */
+#ifndef TEST_EMBEDDED
 #define PS5DBG_PORT         744u
 #define PS5DBG_MAGIC        0xFFAABBCCu
 #define PS5DBG_PROC_WRITE   0xBDAA0003u
@@ -527,6 +528,7 @@ static int ps5dbg_write_mem(pid_t pid,uint64_t addr,const void *data,size_t size
     }
     return 0;
 }
+#endif
 
 /* Capture the public SDK result immediately. errno is advisory: SDK v0.43
  * does not promise to preserve the originating failure across cleanup. */
