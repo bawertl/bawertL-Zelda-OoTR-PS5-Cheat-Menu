@@ -1,8 +1,8 @@
-name: Zelda ELF Probe V0.2.7 Etappe 2
+name: Zelda ELF Probe V0.2.7 Etappe 3
 on:
   workflow_dispatch:
   push:
-    branches: [elf-probe-v0.2.7-etappe2]
+    branches: [elf-probe-v0.2.7-etappe3]
     paths: ['elf_probe/**', '.github/workflows/zelda-elf-probe.yml']
 permissions:
   contents: read
@@ -60,7 +60,7 @@ jobs:
       - name: Prepare single-ELF artifact and corresponding source references
         run: |
           mkdir -p test-output/source
-          cp /tmp/bgh-overlay/dist/Common_FPS_PS5_v1.2.1.elf test-output/bawertL_Zelda_ELF_Probe_V0.2.7_Etappe2.elf
+          cp /tmp/bgh-overlay/dist/Common_FPS_PS5_v1.2.1.elf test-output/bawertL_Zelda_ELF_Probe_V0.2.7_Etappe3.elf
           cp elf_probe/README.md test-output/TEST_README.md
           cp /tmp/bgh-overlay/LICENSE test-output/OVERLAY_LICENSE.txt
           # The internal renderer is embedded by upstream; never distribute a separate ELF here.
@@ -69,22 +69,22 @@ jobs:
           printf '%s\n' 'Overlay: https://github.com/erickdavestech/ps5-dualsense-overlay/tree/e1de419707860a8da01d3604b0b5632771159756' 'Modified source: run supplied patch_overlay.py with companion sources against that exact commit.' 'Project sources: this repository at the GitHub Actions run commit.' "Project commit: $GITHUB_SHA" > test-output/source/SOURCES.txt
           cd test-output
           test "$(find . -type f -name '*.elf' | wc -l)" -eq 1
-          readelf -h -l -d bawertL_Zelda_ELF_Probe_V0.2.7_Etappe2.elf
-          grep -aFq 'SINGLE ELF: observer and overlay controller share existing main loop' bawertL_Zelda_ELF_Probe_V0.2.7_Etappe2.elf
-          grep -aFq 'BGH023 START REFUSED' bawertL_Zelda_ELF_Probe_V0.2.7_Etappe2.elf
-          grep -aFq 'REFILL PLAYER' bawertL_Zelda_ELF_Probe_V0.2.7_Etappe2.elf
-          grep -aFq 'REFILL WRITE_CALL' bawertL_Zelda_ELF_Probe_V0.2.7_Etappe2.elf
-          grep -aFq 'REFILL POST_ERROR' bawertL_Zelda_ELF_Probe_V0.2.7_Etappe2.elf
-          grep -aFq 'REFILL FIELD' bawertL_Zelda_ELF_Probe_V0.2.7_Etappe2.elf
-          grep -aFq 'REFILL READBACK OK' bawertL_Zelda_ELF_Probe_V0.2.7_Etappe2.elf
-          grep -aFq 'BGH023A1' bawertL_Zelda_ELF_Probe_V0.2.7_Etappe2.elf
-          grep -aFq 'GAME_READ END' bawertL_Zelda_ELF_Probe_V0.2.7_Etappe2.elf
-          grep -aFq 'MENU OPEN EVENT' bawertL_Zelda_ELF_Probe_V0.2.7_Etappe2.elf
-          grep -aFq 'BGH023C1' bawertL_Zelda_ELF_Probe_V0.2.7_Etappe2.elf
+          readelf -h -l -d bawertL_Zelda_ELF_Probe_V0.2.7_Etappe3.elf
+          grep -aFq 'SINGLE ELF: observer and overlay controller share existing main loop' bawertL_Zelda_ELF_Probe_V0.2.7_Etappe3.elf
+          grep -aFq 'BGH023 START REFUSED' bawertL_Zelda_ELF_Probe_V0.2.7_Etappe3.elf
+          grep -aFq 'REFILL PLAYER' bawertL_Zelda_ELF_Probe_V0.2.7_Etappe3.elf
+          grep -aFq 'REFILL WRITE_CALL' bawertL_Zelda_ELF_Probe_V0.2.7_Etappe3.elf
+          grep -aFq 'REFILL POST_ERROR' bawertL_Zelda_ELF_Probe_V0.2.7_Etappe3.elf
+          grep -aFq 'REFILL FIELD' bawertL_Zelda_ELF_Probe_V0.2.7_Etappe3.elf
+          grep -aFq 'REFILL READBACK OK' bawertL_Zelda_ELF_Probe_V0.2.7_Etappe3.elf
+          grep -aFq 'BGH023A1' bawertL_Zelda_ELF_Probe_V0.2.7_Etappe3.elf
+          grep -aFq 'GAME_READ END' bawertL_Zelda_ELF_Probe_V0.2.7_Etappe3.elf
+          grep -aFq 'MENU OPEN EVENT' bawertL_Zelda_ELF_Probe_V0.2.7_Etappe3.elf
+          grep -aFq 'BGH023C1' bawertL_Zelda_ELF_Probe_V0.2.7_Etappe3.elf
           sha256sum *.elf > SHA256.txt
           cat SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: bawertL_Zelda_ELF_Probe_V0.2.7_Etappe2_TEST
+          name: bawertL_Zelda_ELF_Probe_V0.2.7_Etappe3_TEST
           path: test-output/
           if-no-files-found: error
