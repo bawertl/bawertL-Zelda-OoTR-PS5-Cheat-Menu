@@ -1,21 +1,35 @@
 name: V0.4.4 standalone UI preview (Linux)
+
 on:
-  on:
   push:
     branches:
       - ui-preview-v0.4.4
   workflow_dispatch:
+
 permissions:
   contents: read
+
 jobs:
   preview:
     runs-on: ubuntu-24.04
+
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-image-dev
-      - run: make -C ui_navigation test && make -C ui_navigation
-      - run: file ui_navigation/menu-preview
-      - uses: actions/upload-artifact@v4
+
+      - name: Install dependencies
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-image-dev
+
+      - name: Test navigation
+        run: make -C ui_navigation test
+
+      - name: Build menu
+        run: make -C ui_navigation
+
+      - name: Verify executable
+        run: file ui_navigation/menu-preview
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
         with:
           name: V044-Linux-UI-preview
           path: |
