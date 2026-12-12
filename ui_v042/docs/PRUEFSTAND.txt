@@ -1,0 +1,7 @@
+V0.4.2 – 12.12.2026
+Basis: bawertL_Zelda_V0.4.1_UI_Komplett(2).zip, ui_v041.
+Referenz: IMG_378B6263-05AD-42A1-8D80-90DCC777107B.webp (1536 × 1152).
+GCC und Clang: beide Testsuiten PASS. 16 Auswahlziele, 64 Richtungskanten, Erreichbarkeit, Rechtecke, Sprachpersistenz, vier Untermenüs, 102 lokalisierte Listenzeilen, direkte gesperrte Aktionen und bestätigte Zustände.
+Generator: 34 Hauptseitenzustände in DE/EN ohne Textüberlappung oder Überschreiten der Grenzen geprüft. 4 PNGs und C-Header erzeugt.
+Änderungen: Shop direkte UI-Aktion ohne Unterfenster, Lieduntertitel, Statusbeschriftung, Farben, Language, Version. Kachelpositionen aus Astra übernommen.
+Hardware, GitHub und PS5-Build nicht geprüft.
