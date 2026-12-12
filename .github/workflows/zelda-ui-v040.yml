@@ -1,0 +1,27 @@
+name: Zelda V0.4.0 Native UI Tests
+
+on:
+  push:
+    branches:
+      - ui-v0.4.0
+    paths:
+      - 'ui_v040/**'
+      - '.github/workflows/zelda-ui-v040.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ui-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        compiler: [g++, clang++]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test native UI module
+        env:
+          CXX: ${{ matrix.compiler }}
+        run: bash ui_v040/run_tests.sh
