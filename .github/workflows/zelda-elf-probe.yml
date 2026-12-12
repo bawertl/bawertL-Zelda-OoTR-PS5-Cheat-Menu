@@ -2,7 +2,7 @@ name: Zelda ELF Probe V0.2.3 (experimental)
 on:
   workflow_dispatch:
   push:
-    branches: [elf-probe-v0.2.3]
+    branches: [elf-probe-v0.2.4]
     paths: ['elf_probe/**', '.github/workflows/zelda-elf-probe.yml']
 permissions:
   contents: read
