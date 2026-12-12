@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * V0.4.7: Category 1 (Player) live AN/AUS & ON/OFF green toggle badges,
+ * V0.4.8: Category 1 (Player) live AN/AUS & ON/OFF green toggle badges,
  * re-enabled Health/Magic request dispatch, and extended Player probe diagnostics
  * for movement, fall damage, diving, jump, speed and flight/noclip.
  */

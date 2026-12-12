@@ -68,22 +68,22 @@ static unsigned bgh_home_sel_slot(unsigned selected) {
 }
 
 void bgh_widget_id(unsigned i, char* id, size_t cap) {
-    if (i == 0u) std::snprintf(id, cap, "id_bgh047_base_de");
-    else if (i == 1u) std::snprintf(id, cap, "id_bgh047_base_en");
-    else if (i == 2u) std::snprintf(id, cap, "id_bgh047_easy_on_de");
-    else if (i == 3u) std::snprintf(id, cap, "id_bgh047_easy_on_en");
-    else if (i == 4u) std::snprintf(id, cap, "id_bgh047_age_adult_de");
-    else if (i == 5u) std::snprintf(id, cap, "id_bgh047_age_adult_en");
+    if (i == 0u) std::snprintf(id, cap, "id_bgh048_base_de");
+    else if (i == 1u) std::snprintf(id, cap, "id_bgh048_base_en");
+    else if (i == 2u) std::snprintf(id, cap, "id_bgh048_easy_on_de");
+    else if (i == 3u) std::snprintf(id, cap, "id_bgh048_easy_on_en");
+    else if (i == 4u) std::snprintf(id, cap, "id_bgh048_age_adult_de");
+    else if (i == 5u) std::snprintf(id, cap, "id_bgh048_age_adult_en");
     else if (i >= 6u && i < 6u + 2u * BGH_CNT_STATES) {
         unsigned rel = i - 6u;
-        std::snprintf(id, cap, "id_bgh047_cnt_%u_%s", rel / 2u, (rel % 2u) ? "en" : "de");
-    } else if (i == 24u) std::snprintf(id, cap, "id_bgh047_sel_card");
-    else if (i == 25u) std::snprintf(id, cap, "id_bgh047_sel_song");
-    else if (i == 26u) std::snprintf(id, cap, "id_bgh047_sel_lang");
-    else if (i == 27u) std::snprintf(id, cap, "id_bgh047_sel_foot");
+        std::snprintf(id, cap, "id_bgh048_cnt_%u_%s", rel / 2u, (rel % 2u) ? "en" : "de");
+    } else if (i == 24u) std::snprintf(id, cap, "id_bgh048_sel_card");
+    else if (i == 25u) std::snprintf(id, cap, "id_bgh048_sel_song");
+    else if (i == 26u) std::snprintf(id, cap, "id_bgh048_sel_lang");
+    else if (i == 27u) std::snprintf(id, cap, "id_bgh048_sel_foot");
     else if (i >= BGH_HOME_WIDGETS && i < BGH_HOME_WIDGETS + BGH_P0_BADGE_WIDGETS) {
         unsigned rel = i - BGH_HOME_WIDGETS;
-        std::snprintf(id, cap, "id_bgh047_p0_on_%u_%s", rel / 2u, (rel % 2u) ? "en" : "de");
+        std::snprintf(id, cap, "id_bgh048_p0_on_%u_%s", rel / 2u, (rel % 2u) ? "en" : "de");
     } else {
         unsigned rel = i - (BGH_HOME_WIDGETS + BGH_P0_BADGE_WIDGETS);
         unsigned p = rel / BGH_PAGE_WIDGET_STRIDE;
@@ -91,7 +91,7 @@ void bgh_widget_id(unsigned i, char* id, size_t cap) {
         static const char* const sub_names[BGH_PAGE_WIDGET_STRIDE] = {
             "body_de", "body_en", "row", "blocked_de", "blocked_en"
         };
-        std::snprintf(id, cap, "id_bgh047_p%u_%s", p, sub_names[sub]);
+        std::snprintf(id, cap, "id_bgh048_p%u_%s", p, sub_names[sub]);
     }
 }
 
@@ -106,7 +106,7 @@ void bgh_hide_widgets() {
 }
 
 void bgh_menu_remove(MonoObject*) {
-    if (g_bgh_menu.visible) { log_line("BGH047 menu hidden; cached=%u", bgh_cached_count()); bgh_hide_widgets(); }
+    if (g_bgh_menu.visible) { log_line("BGH048 menu hidden; cached=%u", bgh_cached_count()); bgh_hide_widgets(); }
     g_bgh_page = BGH_DETAIL_PAGES;
     bgh_menu_reset(&g_bgh_menu);
 }
@@ -125,7 +125,7 @@ void bgh_retire_root(MonoObject* replacement) {
         release_managed_handle(h);
     }
     release_managed_handle(g_bgh_root_handle);
-    log_line("BGH047 root retired owner=%p replacement=%p detach_failed=%u retained_hidden=%u",
+    log_line("BGH048 root retired owner=%p replacement=%p detach_failed=%u retained_hidden=%u",
              static_cast<void*>(owner), static_cast<void*>(replacement), failed, retained);
 }
 
@@ -153,7 +153,7 @@ void bgh_poll_status() {
             if (fd >= 0) {
                 sockaddr_in a{}; a.sin_family = AF_INET; a.sin_port = htons(BGH_STATUS_PORT); a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
                 if (bind(fd, reinterpret_cast<const sockaddr*>(&a), sizeof a) == 0) g_bgh_status_fd = fd;
-                else { close(fd); if (++g_bgh_status_bind_errors <= 5) log_line("BGH047 status bind failed"); }
+                else { close(fd); if (++g_bgh_status_bind_errors <= 5) log_line("BGH048 status bind failed"); }
             }
         }
         if (g_bgh_status_fd >= 0) for (unsigned i = 0; i < 16; ++i) {
@@ -166,7 +166,7 @@ void bgh_poll_status() {
     }
     const auto session = bgh_status_live(&g_bgh_status, now);
     if (session != g_bgh_session) {
-        log_line("BGH047 target gate old=%llu new=%llu", static_cast<unsigned long long>(g_bgh_session), static_cast<unsigned long long>(session));
+        log_line("BGH048 target gate old=%llu new=%llu", static_cast<unsigned long long>(g_bgh_session), static_cast<unsigned long long>(session));
         bgh_menu_remove(nullptr);
         g_bgh_session = session;
     }
@@ -184,12 +184,12 @@ bool bgh_menu_assets_ready() {
     static bool ready = false;
     if (ready) return true;
     if (!g_asset_dir || (std::strcmp(g_asset_dir, "/Temp") != 0 && std::strcmp(g_asset_dir, "/download") != 0)) {
-        log_line("BGH047 menu assets unavailable: no suitable upstream asset directory");
+        log_line("BGH048 menu assets unavailable: no suitable upstream asset directory");
         return false;
     }
     for (const auto& a : bgh_assets) {
         char path[192]; std::snprintf(path, sizeof path, "%s/bgh047_%s", g_asset_dir, a.name);
-        if (!write_file_once(path, a.bytes, a.size)) { log_line("BGH047 menu asset write failed: %s", a.name); return false; }
+        if (!write_file_once(path, a.bytes, a.size)) { log_line("BGH048 menu asset write failed: %s", a.name); return false; }
     }
     ready = true;
     return true;
@@ -205,21 +205,21 @@ bool bgh_widget(MonoObject* root, unsigned i, const char* file, float x, float y
             release_managed_handle(g_bgh_handles[i]);
             return false;
         }
-        log_line("BGH047 adopted widget index=%u", i);
+        log_line("BGH048 adopted widget index=%u", i);
         return true;
     }
     char uri[192]; std::snprintf(uri, sizeof uri, "file://%s/bgh047_%s", g_asset_dir, file);
     MonoObject* box = create_imagebox(id, g_bgh_x + x * g_bgh_scale, g_bgh_y + y * g_bgh_scale,
                                       w * g_bgh_scale, h * g_bgh_scale, uri, true);
-    if (!box) { log_line("BGH047 create_imagebox failed index=%u", i); return false; }
+    if (!box) { log_line("BGH048 create_imagebox failed index=%u", i); return false; }
     set_widget_visible(box, false);
     if (!replace_managed_handle(g_bgh_handles[i], box)) {
-        log_line("BGH047 handle failed index=%u", i);
+        log_line("BGH048 handle failed index=%u", i);
         release_managed_handle(g_bgh_handles[i]);
         return false;
     }
     if (!append_child(root, box)) {
-        log_line("BGH047 append failed index=%u", i);
+        log_line("BGH048 append failed index=%u", i);
         if (find_widget(root, id) != box) release_managed_handle(g_bgh_handles[i]);
         return false;
     }
@@ -259,7 +259,7 @@ bool bgh_menu_create(MonoObject* root) {
     if (!bgh_menu_assets_ready()) return false;
     float w = get_widget_float(root, "Width"), h = get_widget_float(root, "Height");
     if (!(w >= 640.0f && w <= 8192.0f && h >= 360.0f && h <= 8192.0f)) {
-        log_line("BGH047 invalid scene size %.0fx%.0f", w, h);
+        log_line("BGH048 invalid scene size %.0fx%.0f", w, h);
         return false;
     }
     float sx = w * 0.76f / BGH_MENU_W, sy = h * 0.86f / BGH_MENU_H;
@@ -287,7 +287,7 @@ bool bgh_menu_create(MonoObject* root) {
         !bgh_widget(root, 26u, "selection.png", 834.0f,  37.0f, 105.0f, 31.0f) ||
         !bgh_widget(root, 27u, "selection.png",  36.0f, 596.0f,  64.0f, 68.0f)) return false;
 
-    log_line("BGH047 menu widgets ready: scene %.0fx%.0f scale=%.2f active=%u/%u",
+    log_line("BGH048 menu widgets ready: scene %.0fx%.0f scale=%.2f active=%u/%u",
              w, h, g_bgh_scale, bgh_active_cheat_count(&g_bgh_menu), BGH_TOTAL_CHEATS);
     return true;
 }
@@ -309,7 +309,7 @@ bool bgh_page_create(MonoObject* root, unsigned page) {
             !bgh_widget(root, i + 4u, "blocked_en.png", (float)BGH_MSG_X, (float)BGH_MSG_Y, (float)BGH_MSG_W, (float)BGH_MSG_H)) return false;
     }
     if (page == 0u && !bgh_p0_badges_create(root)) return false;
-    log_line("BGH047 cached page=%u widgets=%u/%u", page, bgh_cached_count(), BGH_WIDGET_COUNT);
+    log_line("BGH048 cached page=%u widgets=%u/%u", page, bgh_cached_count(), BGH_WIDGET_COUNT);
     return true;
 }
 
@@ -414,17 +414,52 @@ void bgh_forward_open() {
     (void)sendto(g_receiver_fd, event, sizeof event, MSG_DONTWAIT, reinterpret_cast<const sockaddr*>(&dest), sizeof dest);
 }
 
+static unsigned bgh048_player_mask(const struct bgh_menu_state* m) {
+    unsigned mask = 0u;
+    for (unsigned i = 0u; i < BGH_PLAYER_ROWS; ++i) {
+        if (m->player_toggles[i]) mask |= (1u << i);
+    }
+    return mask;
+}
+
+static const char* bgh048_probe_domain(unsigned row) {
+    switch (row) {
+        case 0u: return "life_params(comp+0x2b8->+0x1c10/+0x1c18)";
+        case 1u: return "magic_meter(comp+0x358 vt=0x84b6dfc0 +0x1bb0 key=0x76b18200)";
+        case 2u: return "fall_state(entity+0x270->comp+0x320 move)";
+        case 3u: return "dive_air(comp->water_air_meter)";
+        case 4u: return "dive_depth_target20(comp->dive_depth_cap)";
+        case 5u: return "jump_vel_y(wrapper=move-0x1d50 +0x1d50->vel_y)";
+        case 6u: return "speed_vel_xz(wrapper=move-0x1d50 +0x1d50->vel_xz)";
+        default: return "flight_noclip(entity+0x270->comp->pos_xyz)";
+    }
+}
+
+static const char* bgh048_probe_action_hint(unsigned row, unsigned state_on) {
+    if (row == 0u) return state_on ? "send_request_id=1_health_refill" : "clear_toggle_id=1_health";
+    if (row == 1u) return state_on ? "send_request_id=2_magic_refill" : "clear_toggle_id=2_magic";
+    if (!state_on) return "probe_disarmed_no_write";
+    switch (row) {
+        case 2u: return "probe_armed_read_fall_damage_flag";
+        case 3u: return "probe_armed_read_dive_air_state";
+        case 4u: return "probe_armed_read_dive_depth_target_20";
+        case 5u: return "probe_armed_read_jump_y_velocity";
+        case 6u: return "probe_armed_read_move_xz_speed";
+        default: return "probe_armed_read_pos_xyz_noclip_state";
+    }
+}
+
 void bgh_menu_update(MonoObject* root, int connected, std::uint32_t buttons) {
     if (!root) { if (g_bgh_menu.visible) bgh_menu_remove(nullptr); return; }
     bgh_retire_root(root);
     if (!g_bgh_session) { if (g_bgh_menu.visible) bgh_menu_remove(root); return; }
     const auto action = bgh_menu_step(&g_bgh_menu, connected, buttons);
     if (action == BGH_NONE) return;
-    log_line("BGH047 action begin=%u selected=%u detail=%u row=%u active=%u/%u",
+    log_line("BGH048 action begin=%u selected=%u detail=%u row=%u active=%u/%u",
              static_cast<unsigned>(action), g_bgh_menu.selected, g_bgh_menu.detail, g_bgh_menu.row,
              bgh_active_cheat_count(&g_bgh_menu), BGH_TOTAL_CHEATS);
     if ((action == BGH_OPEN && !bgh_menu_create(root)) || !bgh_menu_show(root)) {
-        log_line("BGH047 menu widget setup/show failed; hiding preview; cache retained for retry");
+        log_line("BGH048 menu widget setup/show failed; hiding preview; cache retained for retry");
         bgh_hide_widgets();
         bgh_menu_remove(root);
         return;
@@ -434,24 +469,22 @@ void bgh_menu_update(MonoObject* root, int connected, std::uint32_t buttons) {
         unsigned r = g_bgh_menu.row;
         unsigned st = g_bgh_menu.player_toggles[r];
         const char* state_str = st ? (en ? "ON" : "AN") : (en ? "OFF" : "AUS");
-        log_line("BGH047 PLAYER_DIAG row=%u name=\"%s\" state=%s(%u) active_total=%u/%u session=%llu",
-                 r, bgh_player_cheat_label(r, en), state_str, st,
+        const unsigned pmask = bgh048_player_mask(&g_bgh_menu);
+        std::uint64_t now_ms = 0;
+        const int clock_ok = bgh_now_ms(now_ms) ? 1 : 0;
+        const std::uint64_t live_sess = clock_ok ? bgh_status_live(&g_bgh_status, now_ms) : 0ull;
+        const int sess_match = (g_bgh_session != 0ull && live_sess == g_bgh_session) ? 1 : 0;
+        log_line("BGH048 PLAYER_DIAG row=%u name=\"%s\" state=%s(%u) pmask=0x%02x active_total=%u/%u session=%llu live_session=%llu sess_match=%d",
+                 r, bgh_player_cheat_label(r, en), state_str, st, pmask,
                  bgh_active_cheat_count(&g_bgh_menu), BGH_TOTAL_CHEATS,
-                 static_cast<unsigned long long>(g_bgh_session));
-        const char* mode_str = (r == 0u || r == 1u) ? "REFILL_REQUEST" : "PROBE_STRUCT_ONLY";
-        const char* hint_str =
-            (r == 0u) ? "comp+0x2b8->+0x1c10(life)/+0x1c18(max)" :
-            (r == 1u) ? "comp+0x358(magic_vt)+0x1bb0 key=0x76b18200" :
-            (r == 2u) ? "entity+0x270->comp+0x320(move)->fall_state_probe" :
-            (r == 3u) ? "comp->dive_air_meter_probe" :
-            (r == 4u) ? "comp->dive_depth_target=20_probe" :
-            (r == 5u) ? "move(wrapper+0x1d50)->vel_y_jump_probe" :
-            (r == 6u) ? "move(wrapper+0x1d50)->vel_xz_speed_probe" :
-                        "entity+0x270->comp->pos_xyz_noclip_flight_probe";
-        log_line("BGH047 PLAYER_PROBE row=%u mode=%s state=%s target_layout=\"%s\" session=%llu",
-                 r, mode_str, state_str, hint_str, static_cast<unsigned long long>(g_bgh_session));
+                 static_cast<unsigned long long>(g_bgh_session),
+                 static_cast<unsigned long long>(live_sess), sess_match);
+        const char* mode_str = (r == 0u || r == 1u) ? "REFILL_REQUEST" : "READ_PROBE_READY";
+        log_line("BGH048 PLAYER_PROBE row=%u mode=%s state=%s domain=\"%s\" next_step=\"%s\" fd_ready=%d session=%llu",
+                 r, mode_str, state_str, bgh048_probe_domain(r), bgh048_probe_action_hint(r, st),
+                 (g_receiver_fd >= 0) ? 1 : 0, static_cast<unsigned long long>(g_bgh_session));
     }
-    log_line("BGH047 menu action=%u selected=%u visible=%u detail=%u row=%u blocked=%u lang=%u easy=%u age=%u active=%u/%u",
+    log_line("BGH048 menu action=%u selected=%u visible=%u detail=%u row=%u blocked=%u lang=%u easy=%u age=%u active=%u/%u",
              static_cast<unsigned>(action), g_bgh_menu.selected, g_bgh_menu.visible, g_bgh_menu.detail,
              g_bgh_menu.row, g_bgh_menu.blocked, g_bgh_menu.lang, g_bgh_menu.easy_active, g_bgh_menu.age_adult,
              bgh_active_cheat_count(&g_bgh_menu), BGH_TOTAL_CHEATS);
@@ -465,9 +498,9 @@ void bgh_menu_update(MonoObject* root, int connected, std::uint32_t buttons) {
             bgh_action_encode(packet, now, g_bgh_session, id);
             sockaddr_in dest{}; dest.sin_family = AF_INET; dest.sin_port = htons(BGH_STATUS_SOURCE_PORT); dest.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
             const auto sent = sendto(g_receiver_fd, packet, sizeof packet, MSG_DONTWAIT, reinterpret_cast<const sockaddr*>(&dest), sizeof dest);
-            log_line("BGH047 refill request id=%u sent=%d (not execution proof)", id, sent == sizeof packet ? 1 : 0);
+            log_line("BGH048 refill request id=%u sent=%d (not execution proof)", id, sent == sizeof packet ? 1 : 0);
         } else {
-            log_line("BGH047 refill request rejected: no fresh target or socket");
+            log_line("BGH048 refill request rejected: no fresh target or socket");
         }
     }
 }

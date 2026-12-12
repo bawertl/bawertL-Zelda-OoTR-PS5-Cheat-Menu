@@ -28,6 +28,6 @@ int main(void) {
     TAP(BGH_CROSS, BGH_PREVIEW);
     assert(s.player_toggles[2u] == 1u && bgh_active_cheat_count(&s) == 3u);
 
-    puts("Menu state V0.4.7 tests passed: Health/Magic request dispatch + Player probe toggles + live counter");
+    puts("Menu state V0.4.8 tests passed: Health/Magic request dispatch + Player probe toggles + live counter");
     return 0;
 }
