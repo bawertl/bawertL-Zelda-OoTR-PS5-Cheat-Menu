@@ -1,3 +1,16 @@
+# bawertL Zelda ELF Probe V0.2.5 — Apple UI Preview
+
+Basis: supplied V0.2.4 Final source archive. UI-only update; existing internal BGH023 protocol identifiers are retained deliberately.
+
+- All eight categories and 79 catalog rows are preserved (13 detail pages).
+- TEST identifies the three pre-existing experimental requests. UI TEST identifies a selectable visual preview; no game action is dispatched for it.
+- Rounded dark translucent material, updated typography, badges, and focus outline. No actual background blur.
+- No changes to backend, timers, menu state, action routing, safety checks, or original integrated src/ code.
+- Target branch: `elf-probe-v0.2.5`; base branch: `elf-probe-v0.2.4` (user-supplied archive, no live branch verification).
+- Host tests and PS5 CI are separate checks. No new PS5 write behavior is claimed.
+
+## Historical source documentation (as supplied in V0.2.4)
+
 # bawertL Zelda ELF Probe V0.2.3 — External Write Fix (diagnostic candidate)
 
 **Experimental source update. Captures SDK/write-guard results and performs a bounded post-error read. No verified SDK fix, no PS5 build or hardware cheat success claimed.**
