@@ -43,14 +43,14 @@ struct bgh_refill_plan {
 };
 static inline const char *bgh_cheat_name(unsigned id){
     switch(id){
-    case BGH_HEALTH:return "Health";
-    case BGH_MAGIC:return "Magic";
-    case BGH_BOMBS:return "Bombs";
+    case BGH_HEALTH:return "Unendlich Leben";
+    case BGH_MAGIC:return "Unendlich Magie";
+    case BGH_BOMBS:return "Unendlich Bomben";
     case BGH_EASY:return "Easy Mode";
-    case BGH_AGE:return "Switch Age";
-    case BGH_ARROWS:return "Pfeile";
-    case BGH_SEEDS:return "Deku-Kerne";
-    case BGH_RUPEES:return "Rubine";
+    case BGH_AGE:return "Alter wechseln";
+    case BGH_ARROWS:return "Unendlich Pfeile";
+    case BGH_SEEDS:return "Unendlich Deku-Kerne";
+    case BGH_RUPEES:return "Unendlich Rubine";
     default:return "Unbekannt";
     }
 }
@@ -118,6 +118,70 @@ static inline const char *bgh_bool_slot_addr(struct bgh_read_context *c,uint64_t
         *addr=slot_addr;*value=(int)v;return NULL;
     }return size<=BGH_BOOL_PROBE_CAP?"bool_not_found":"bool_probe_limit";
 }
+
+/* Liest alle aktiven Integer- und Bool-Schluessel aus dem GameDataMgr aus,
+ * damit die echten 32-Bit-Hash-Keys im Probe-Log (/data/bawertL_Zelda_ELF_Probe_*) sichtbar werden. */
+static inline void bgh_dump_gamedata_tables(
+    struct bgh_read_context *c,
+    uint64_t mgr,
+    void (*emit)(const char *fmt, ...)
+) {
+    if (!emit || !mgr) return;
+    unsigned char h[40], b[8], obj[40];
+    if (bgh_read_exact(c, mgr + 0xc8, h, sizeof h) == BGH_READ_OK) {
+        uint32_t count = (uint32_t)bgh_read_le(h + 8, 4);
+        uint32_t cap = (uint32_t)bgh_read_le(h + 36, 4);
+        uint64_t entries = bgh_read_le(h + 16, 8);
+        uint64_t table = bgh_read_le(h + 24, 8);
+        emit("GDM_INT_DUMP count=%u cap=%u entries=0x%llx table=0x%llx",
+             count, cap, (unsigned long long)entries, (unsigned long long)table);
+        if (count && count <= 2048 && cap >= count && cap <= BGH_TABLE_CAP &&
+            bgh_heap_pointer(entries) && bgh_heap_pointer(table)) {
+            uint32_t dumped = 0;
+            for (uint32_t s = 0; s < cap && dumped < 160; s++) {
+                if (bgh_read_exact(c, table + (uint64_t)s * 8, b, 8) != BGH_READ_OK) break;
+                uint32_t k = (uint32_t)bgh_read_le(b, 4);
+                uint32_t ix = (uint32_t)bgh_read_le(b + 4, 4);
+                if (!k || ix >= count) continue;
+                uint64_t a = entries + (uint64_t)ix * 40;
+                if (bgh_read_exact(c, a, obj, sizeof obj) != BGH_READ_OK) break;
+                if (bgh_read_le(obj, 8) != BGH_INT_VT) continue;
+                uint32_t v1 = (uint32_t)bgh_read_le(obj + 28, 4);
+                uint32_t v2 = (uint32_t)bgh_read_le(obj + 32, 4);
+                emit("GDM_INT slot=%u key=0x%08x val=%u copy=%u addr=0x%llx",
+                     s, k, v1, v2, (unsigned long long)(a + 28));
+                dumped++;
+            }
+        }
+    }
+    unsigned char bhdr[48], bbucket[8], bval = 0;
+    if (bgh_read_exact(c, mgr, bhdr, sizeof bhdr) == BGH_READ_OK) {
+        uint64_t entries = bgh_read_le(bhdr + 24, 8);
+        uint64_t table = bgh_read_le(bhdr + 32, 8);
+        uint32_t count = (uint32_t)bgh_read_le(bhdr + 16, 4);
+        uint32_t size = (uint32_t)bgh_read_le(bhdr + 44, 4);
+        emit("GDM_BOOL_DUMP count=%u size=%u entries=0x%llx table=0x%llx",
+             count, size, (unsigned long long)entries, (unsigned long long)table);
+        if (count && size && count <= BGH_TABLE_CAP && size <= BGH_TABLE_CAP &&
+            !(entries & 7u) && !(table & 7u)) {
+            uint32_t dumped = 0;
+            for (uint32_t s = 0; s < size && dumped < 120; s++) {
+                if (bgh_read_exact(c, table + (uint64_t)s * 8, bbucket, 8) != BGH_READ_OK) break;
+                uint32_t k = (uint32_t)bgh_read_le(bbucket, 4);
+                uint32_t ix = (uint32_t)bgh_read_le(bbucket + 4, 4);
+                if (!k || ix >= count) continue;
+                uint64_t slot_addr = entries + (uint64_t)ix * 24 + 22;
+                if (bgh_read_exact(c, slot_addr, &bval, 1) != BGH_READ_OK) break;
+                if (bval <= 1) {
+                    emit("GDM_BOOL slot=%u key=0x%08x val=%u addr=0x%llx",
+                         s, k, (unsigned)bval, (unsigned long long)slot_addr);
+                    dumped++;
+                }
+            }
+        }
+    }
+}
+
 static inline int bgh_plan_field(struct bgh_read_context *c,struct bgh_refill_plan *p,uint32_t key,uint64_t *addr,uint32_t *value){
     p->field_key=key;p->field_reason=bgh_int_field(c,p->manager,key,addr,value);return !p->field_reason;
 }
@@ -294,7 +358,7 @@ static inline const char *bgh_resolve_refill(struct bgh_read_context *c,unsigned
         uint32_t new_word = (word_val & ~(0xffu << shift)) | (new_bit << shift);
         p->addr = word_addr;
         p->current = word_val;
-        p->capacity = 0xffffffffu;
+        p->capacity = new_word;
         p->capacity_addr = word_addr;
         p->width = 4;
         p->has_explicit_value = 1;

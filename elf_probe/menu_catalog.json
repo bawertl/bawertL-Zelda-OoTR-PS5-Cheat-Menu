@@ -1,10 +1,139 @@
-[
-  {"title":"Player","subtitle":"Player abilities","icon":"person","rows":["Infinite Health","Infinite Magic","No Fall Damage","Infinite Diving","Increased Dive Depth (20)","Super Jump","Super Speed","Noclip & Fly Mode"]},
-  {"title":"Equipment & Combat","subtitle":"Inventory and combat","icon":"swords","rows":["Infinite Rupees","Infinite Bombs","Infinite Arrows","Infinite Slingshot Ammo","Maximum Wallet","100 Gold Skulltula Tokens","One Hit Kill","Damage Multiplier"]},
-  {"title":"Time Control","subtitle":"4 times of day","icon":"sun","rows":["Morning 06:00","Noon 12:00","Evening 18:00","Midnight 00:00"]},
-  {"title":"Switch Age","subtitle":"Child / Adult","icon":"arrows","rows":["Switch Age (Child / Adult)"]},
-  {"title":"Easy Mode","subtitle":"Preset","icon":"star","rows":["Easy Mode preset"]},
-  {"title":"Teleportation","subtitle":"31 destinations","icon":"pin","rows":["Kokiri Forest","Hyrule Field","Kakariko Village","Market","Hyrule Castle / Ganon","Lost Woods","Sacred Forest Meadow","Lake Hylia","Graveyard","Death Mountain Trail","Death Mountain Crater","Goron City","Zora River","Zora's Domain","Zora's Fountain","Gerudo Valley","Gerudo Fortress","Haunted Wasteland","Desert Colossus","Deku Tree","Dodongo's Cavern","Jabu-Jabu's Belly","Forest Temple","Fire Temple","Water Temple","Shadow Temple","Spirit Temple","Bottom of the Well","Ice Cavern","Gerudo Training Ground","Ganon's Castle"]},
-  {"title":"Ocarina Songs","subtitle":"One-Push-Ocarina / Epona","icon":"music","rows":["Zelda's Lullaby","Scarecrow's Song","Saria's Song","Sun's Song","Song of Time","Song of Storms","Epona's Song"]},
-  {"title":"Shop","subtitle":"19 items","icon":"bag","rows":["Deku Shield","Hylian Shield","Mirror Shield","Goron Tunic","Zora Tunic","Iron Boots","Hover Boots","Deku Sticks","Deku Nuts","Bombs","Bombchus","Arrows","Deku Seeds","Magic Beans","Kokiri Sword","Giant's Knife","Biggoron's Sword","Fairy Slingshot","Fairy Bow"]}
-]
+{
+  "categories": [
+    {
+      "title": "SPIELER",
+      "subtitle": "Spielerfähigkeiten",
+      "icon": "person",
+      "rows": [
+        "Unendlich Leben",
+        "Unendlich Magie",
+        "Kein Fallschaden",
+        "Unendlich Tauchen",
+        "Erhöhte Tauchtiefe (20)",
+        "Supersprung",
+        "Laufgeschwindigkeit",
+        "Noclip & Flugmodus"
+      ]
+    },
+    {
+      "title": "AUSRÜSTUNG & KAMPF",
+      "subtitle": "Inventar und Kampfeffekte",
+      "icon": "swords",
+      "rows": [
+        "Unendlich Rubine",
+        "Unendlich Bomben",
+        "Unendlich Pfeile",
+        "Unendlich Steinschleuder-Munition",
+        "Maximale Geldbörse",
+        "100 Skulltula-Symbole",
+        "Ein-Treffer-Kill",
+        "Schadensmultiplikator"
+      ]
+    },
+    {
+      "title": "TAGESZEIT",
+      "subtitle": "4 Tageszeiten",
+      "icon": "sun",
+      "rows": [
+        "Morgen 06:00",
+        "Mittag 12:00",
+        "Abend 18:00",
+        "Mitternacht 00:00"
+      ]
+    },
+    {
+      "title": "ALTER WECHSELN",
+      "subtitle": "Kind / Erwachsen",
+      "icon": "arrows",
+      "rows": [
+        "Alter wechseln (Kind / Erwachsen)"
+      ]
+    },
+    {
+      "title": "EASY MODE",
+      "subtitle": "AUS / AN (Direkt-Taste)",
+      "icon": "star",
+      "rows": [
+        "Easy Mode Voreinstellung"
+      ]
+    },
+    {
+      "title": "TELEPORTATION",
+      "subtitle": "31 Reiseziele",
+      "icon": "pin",
+      "rows": [
+        "Kokiri-Wald",
+        "Hyrule-Ebene",
+        "Kakariko",
+        "Marktplatz",
+        "Schloss Hyrule / Ganon",
+        "Verlorene Wälder",
+        "Heilige Lichtung",
+        "Hylia-See",
+        "Friedhof",
+        "Todesberg-Pfad",
+        "Todesberg-Krater",
+        "Goronia",
+        "Zora-Fluss",
+        "Zoras Reich",
+        "Zoras Quelle",
+        "Gerudo-Tal",
+        "Gerudo-Festung",
+        "Gespensterwüste",
+        "Wüstenkoloss",
+        "Deku-Baum",
+        "Dodongos Höhle",
+        "Jabu-Jabus Bauch",
+        "Waldtempel",
+        "Feuertempel",
+        "Wassertempel",
+        "Schattentempel",
+        "Geistertempel",
+        "Grund des Brunnens",
+        "Eishöhle",
+        "Gerudo-Trainingsarena",
+        "Ganons Schloss"
+      ]
+    },
+    {
+      "title": "OKARINA-MELODIEN / EPONA",
+      "subtitle": "Melodien & Epona",
+      "icon": "music",
+      "rows": [
+        "Zeldas Wiegenlied",
+        "Vogelscheuchenlied",
+        "Salias Lied",
+        "Hymne der Sonne",
+        "Hymne der Zeit",
+        "Hymne des Sturms",
+        "Eponas Lied"
+      ]
+    },
+    {
+      "title": "SHOP – GRATIS",
+      "subtitle": "19 Gegenstände",
+      "icon": "bag",
+      "rows": [
+        "Deku-Schild",
+        "Hylia-Schild",
+        "Spiegelschild",
+        "Goronen-Gewand",
+        "Zora-Gewand",
+        "Eisenstiefel",
+        "Gleitstiefel",
+        "Deku-Stäbe",
+        "Deku-Nüsse",
+        "Bomben",
+        "Krabbelminen",
+        "Pfeile",
+        "Deku-Kerne",
+        "Wundererbsen",
+        "Kokiri-Schwert",
+        "Riesenklinge",
+        "Biggoron-Schwert",
+        "Feenschleuder",
+        "Feenbogen"
+      ]
+    }
+  ]
+}
