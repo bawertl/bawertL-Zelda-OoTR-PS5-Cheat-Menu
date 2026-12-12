@@ -137,7 +137,12 @@ with tempfile.TemporaryDirectory() as td:
     else:raise AssertionError('repatch accepted')
 # Validate the actual build-input PNG data (not just filenames).
 header=(root/'menu_assets.h').read_text()
-for name,w,h in [('base',1080,680),('selection',502,106),('row',1028,48),('blocked',1028,42)]+[(f'page{i}',1080,680) for i in range(13)]:
+expected_pngs=[('base',1080,680),('selection',504,80),
+               ('selection_song',330,80),('selection_flag',105,31),
+               ('selection_foot',100,75),('grid_note',650,32),
+               ('row',1028,48),('blocked',1028,42)]+[(f'page{i}',1080,680) for i in range(13)]
+assert set(re.findall(r'static const unsigned char bgh_png_(\w+)\[\] =',header))=={name for name,_,_ in expected_pngs}
+for name,w,h in expected_pngs:
     m=re.search(r'static const unsigned char bgh_png_'+name+r'\[\] = \{(.*?)\};',header,re.S)
     assert m
     data=bytes(int(v,16) for v in re.findall(r'0x([0-9a-f]{2})',m.group(1)))
@@ -151,4 +156,4 @@ for name,w,h in [('base',1080,680),('selection',502,106),('row',1028,48),('block
         if typ==b'IEND':ended=True;break
     assert ended and pos==len(data)
 assert sum(len(bytes.fromhex(''.join(re.findall(r'0x([0-9a-f]{2})',m)))) for m in re.findall(r'\[\] = \{(.*?)\};',header,re.S)) <= 500000
-print('Patch fixture, hash refusal, controller hide anchors, 17 PNG dimensions/CRCs and asset byte budget passed')
+print('Patch fixture, hash refusal, controller hide anchors, 21 PNG dimensions/CRCs and asset byte budget passed')
