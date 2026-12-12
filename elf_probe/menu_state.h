@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only
+ * V0.4.9 song selection UI; existing V0.4.8 functionality retained.
  * V0.4.8: Category 1 (Player) live AN/AUS & ON/OFF green toggle badges,
  * re-enabled Health/Magic request dispatch, and extended Player probe diagnostics
  * for movement, fall damage, diving, jump, speed and flight/noclip.
@@ -26,7 +27,8 @@ enum bgh_menu_action {
     BGH_BACK,
     BGH_PREVIEW,
     BGH_UNAVAILABLE,
-    BGH_REQUEST
+    BGH_REQUEST,
+    BGH_SONG_SELECTED /* UI event only; selected is the song tile ID. */
 };
 
 enum bgh_home_kind {
@@ -35,7 +37,8 @@ enum bgh_home_kind {
     BGH_KIND_CATEGORY = 2,
     BGH_KIND_UNAVAILABLE = 3,
     BGH_KIND_AGE_DIRECT = 4,
-    BGH_KIND_EASY_DIRECT = 5
+    BGH_KIND_EASY_DIRECT = 5,
+    BGH_KIND_SONG = 6
 };
 
 struct bgh_home_rect {
@@ -53,14 +56,14 @@ static const struct bgh_home_rect bgh_home_rects[BGH_HOME_ITEMS] = {
     /* 5: Alterswechsel */      { 548.0f, 191.0f, 504.0f, 80.0f, BGH_KIND_AGE_DIRECT, 3u },
     /* 6: Easy Mode */        {  28.0f, 282.0f, 504.0f, 80.0f, BGH_KIND_EASY_DIRECT, 4u },
     /* 7: Teleportation */    { 548.0f, 282.0f, 504.0f, 80.0f, BGH_KIND_CATEGORY, 5u },
-    /* 8: Zeldas Wiegenlied */{  28.0f, 416.0f, 330.0f, 80.0f, BGH_KIND_UNAVAILABLE, 6u },
-    /* 9: Vogelscheuchenlied*/{ 374.0f, 416.0f, 330.0f, 80.0f, BGH_KIND_UNAVAILABLE, 6u },
-    /* 10: Salias Lied */     { 720.0f, 416.0f, 330.0f, 80.0f, BGH_KIND_UNAVAILABLE, 6u },
-    /* 11: Hymne der Sonne */ {  28.0f, 506.0f, 330.0f, 80.0f, BGH_KIND_UNAVAILABLE, 6u },
-    /* 12: Hymne der Zeit */  { 374.0f, 506.0f, 330.0f, 80.0f, BGH_KIND_UNAVAILABLE, 6u },
-    /* 13: Hymne des Sturms */{ 720.0f, 506.0f, 330.0f, 80.0f, BGH_KIND_UNAVAILABLE, 6u },
+    /* 8: Zeldas Wiegenlied */{  28.0f, 416.0f, 330.0f, 80.0f, BGH_KIND_SONG, 6u },
+    /* 9: Vogelscheuchenlied*/{ 374.0f, 416.0f, 330.0f, 80.0f, BGH_KIND_SONG, 6u },
+    /* 10: Salias Lied */     { 720.0f, 416.0f, 330.0f, 80.0f, BGH_KIND_SONG, 6u },
+    /* 11: Hymne der Sonne */ {  28.0f, 506.0f, 330.0f, 80.0f, BGH_KIND_SONG, 6u },
+    /* 12: Hymne der Zeit */  { 374.0f, 506.0f, 330.0f, 80.0f, BGH_KIND_SONG, 6u },
+    /* 13: Hymne des Sturms */{ 720.0f, 506.0f, 330.0f, 80.0f, BGH_KIND_SONG, 6u },
     /* 14: Shop */            {  36.0f, 596.0f,  64.0f, 68.0f, BGH_KIND_CATEGORY, 7u },
-    /* 15: Epona */           { 976.0f, 596.0f,  64.0f, 68.0f, BGH_KIND_UNAVAILABLE, 6u }
+    /* 15: Epona */           { 976.0f, 596.0f,  64.0f, 68.0f, BGH_KIND_SONG, 6u }
 };
 
 static const unsigned char bgh_home_nav[BGH_HOME_ITEMS][4] = {
@@ -180,6 +183,13 @@ static inline enum bgh_menu_action bgh_menu_step(struct bgh_menu_state *s, int c
         if (kind == BGH_KIND_LANG_EN) { s->lang = 1u; s->blocked = 0; return BGH_PREVIEW; }
         if (kind == BGH_KIND_EASY_DIRECT) { s->easy_active = !s->easy_active; s->blocked = 0; return BGH_PREVIEW; }
         if (kind == BGH_KIND_AGE_DIRECT) { s->age_adult = !s->age_adult; s->blocked = 0; return BGH_PREVIEW; }
+        if (kind == BGH_KIND_SONG) {
+            s->visible = 0u;
+            s->detail = 0u;
+            s->row = s->blocked = 0u;
+            /* Preserve selected for the existing action log. No game input. */
+            return BGH_SONG_SELECTED;
+        }
         if (kind == BGH_KIND_CATEGORY) {
             unsigned cat = bgh_home_rects[s->selected].category;
             if (cat < BGH_MENU_ITEMS && bgh_row_counts[cat] > 0) {
