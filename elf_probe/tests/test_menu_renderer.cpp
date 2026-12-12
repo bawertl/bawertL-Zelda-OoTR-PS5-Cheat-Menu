@@ -120,11 +120,23 @@ int main(){
     tap(BGH_MENU_CHORD);opened();tap(BGH_CROSS);assert_page(0);assert(managed_target(g_bgh_handles[bgh_page_slot(0)])==cached_body&&managed_target(g_bgh_handles[bgh_page_slot(0)+1])==cached_row);
     tap(BGH_CIRCLE);
     // Every category and page, while the RemoveChild mock still fails.
+    unsigned detail_cats=0;
     for(unsigned cat=0;cat<BGH_MENU_ITEMS;cat++){
         tap(BGH_MENU_CHORD);tap(BGH_MENU_CHORD);opened();
         for(unsigned j=0;j<cat/2;j++)tap(BGH_DOWN);
         if(cat%2)tap(BGH_RIGHT);
-        assert(g_bgh_menu.selected==cat);tap(BGH_CROSS);
+        assert(g_bgh_menu.selected==cat);
+        if(bgh_is_one_push_tile(cat)){
+            const bool before=g_bgh_menu.switches[cat][0];
+            for(unsigned pass=0;pass<2;pass++){
+                tap(BGH_CROSS);assert(!g_bgh_menu.detail&&g_bgh_menu.visible&&visible()==2);no_event();
+                assert(g_bgh_menu.switches[cat][0]==(pass?before:!before));
+                unsigned char packet[BGH_ACTION_SIZE];assert(recv(status_src,packet,sizeof packet,MSG_DONTWAIT)==sizeof packet);
+            }
+            continue;
+        }
+        detail_cats++;
+        tap(BGH_CROSS);
         for(unsigned r=0;r<bgh_row_counts[cat];r++){
             assert(g_bgh_menu.row==r);
             unsigned page=bgh_page_starts[cat]+r/BGH_ROWS_PER_PAGE;
@@ -140,7 +152,7 @@ int main(){
         }
         tap(BGH_CIRCLE);assert(visible()==2);
     }
-    const unsigned full_cached=bgh_cached_count();assert(full_cached>=2+3*BGH_DETAIL_PAGES&&full_cached<=BGH_WIDGET_COUNT&&present(&root)==full_cached&&remove_calls==0);
+    const unsigned full_cached=bgh_cached_count();assert(full_cached>=2&&full_cached<=BGH_WIDGET_COUNT&&present(&root)==full_cached&&remove_calls==0);
     created=n_objects;appended=append_calls;
     bgh_menu_update(&root,0,0);assert(visible()==0&&!g_bgh_menu.visible);
     tap(BGH_MENU_CHORD);opened();bgh_menu_remove(nullptr);assert(visible()==0&&g_bgh_root_handle);
@@ -154,7 +166,7 @@ int main(){
     // Actual root change: all detaches fail, old widgets hidden. Returning
     // to the old root adopts them, never duplicates or reorders them.
     current=&root2;bgh_menu_update(current,1,0);assert(!g_bgh_root_handle&&visible()==0&&present(&root)==full_cached);
-    assert(remove_calls==1+BGH_DETAIL_PAGES);tap(BGH_MENU_CHORD);opened();tap(BGH_CROSS);assert_page(0);
+    assert(remove_calls==1+(BGH_DETAIL_PAGES-(BGH_MENU_ITEMS-detail_cats)));tap(BGH_MENU_CHORD);opened();tap(BGH_CROSS);assert_page(0);
     current=&root;bgh_menu_update(current,1,0);assert(visible()==0);created=n_objects;
     tap(BGH_MENU_CHORD);opened();tap(BGH_CROSS);assert_page(0);assert(n_objects==created&&present(&root)==full_cached);
     // Mixed cleanup: reverse order preserves surviving prefix of each group.

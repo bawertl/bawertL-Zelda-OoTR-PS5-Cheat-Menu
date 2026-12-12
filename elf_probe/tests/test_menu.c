@@ -29,6 +29,11 @@ int main(void){
     // All catalogue rows and page boundaries, with no executable action.
     for(unsigned c=0;c<BGH_MENU_ITEMS;c++){
         bgh_menu_reset(&s);s.visible=1;s.selected=c;
+        if(bgh_is_one_push_tile(c)){
+            TAP(BGH_CROSS,BGH_REQUEST);assert(!s.detail&&!s.blocked&&s.switches[c][0]==1);
+            TAP(BGH_CROSS,BGH_REQUEST);assert(!s.detail&&!s.blocked&&s.switches[c][0]==0);
+            continue;
+        }
         STEP(BGH_CROSS,BGH_CONFIRM);assert(bgh_menu_page(&s)==bgh_page_starts[c]);
         for(unsigned r=0;r<bgh_row_counts[c];r++){
             assert(s.row==r&&bgh_menu_page(&s)<BGH_DETAIL_PAGES);

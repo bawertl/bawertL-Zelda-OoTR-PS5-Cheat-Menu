@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * V0.2.6: local switch preview; original three request IDs unchanged.
+ * V0.2.7 Etappe 1: direct One-Push on single-row tiles (Age, Easy Mode)
+ * and local switch preview; original three request IDs unchanged.
  */
 #ifndef BGH_MENU_STATE_H
 #define BGH_MENU_STATE_H
@@ -23,6 +24,9 @@ struct bgh_menu_state {
 static inline void bgh_menu_reset(struct bgh_menu_state *s){memset(s,0,sizeof *s);}
 static inline unsigned bgh_menu_page(const struct bgh_menu_state *s){
     return bgh_page_starts[s->selected]+s->row/BGH_ROWS_PER_PAGE;
+}
+static inline int bgh_is_one_push_tile(unsigned selected){
+    return selected < BGH_MENU_ITEMS && bgh_row_counts[selected] == 1u && bgh_action_id(selected, 0u) != 0u;
 }
 static inline enum bgh_menu_action bgh_menu_step(struct bgh_menu_state *s,int connected,uint32_t buttons){
     if(!connected){unsigned was=s->visible;bgh_menu_reset(s);return was?BGH_CLOSE:BGH_NONE;}
@@ -52,7 +56,15 @@ static inline enum bgh_menu_action bgh_menu_step(struct bgh_menu_state *s,int co
         if(old!=s->row){s->blocked=0;return BGH_MOVE;}
         return BGH_NONE;
     }
-    if(edges&BGH_CROSS){s->detail=1;s->row=s->blocked=0;return BGH_CONFIRM;}
+    if(edges&BGH_CROSS){
+        if(bgh_is_one_push_tile(s->selected)){
+            s->detail=0;s->row=0;
+            s->switches[s->selected][0]^=1u;
+            if(bgh_action_id(s->selected,0u)){s->blocked=0;return BGH_REQUEST;}
+            s->blocked=1;return BGH_PREVIEW;
+        }
+        s->detail=1;s->row=s->blocked=0;return BGH_CONFIRM;
+    }
     unsigned old=s->selected;
     if(nav==BGH_UP && old>=BGH_MENU_COLS)s->selected-=BGH_MENU_COLS;
     if(nav==BGH_DOWN && old+BGH_MENU_COLS<BGH_MENU_ITEMS)s->selected+=BGH_MENU_COLS;

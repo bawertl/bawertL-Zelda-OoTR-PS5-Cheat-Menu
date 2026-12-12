@@ -37,7 +37,7 @@ def shell(title,sub):
     rr((5,7,W-6,H-3),28,(0,0,0,55))
     rr((9,3,W-10,H-8),24,(14,19,29,248),(255,255,255,46),1)
     text(26,23,'bawertL Zelda OoTR Cheat Menu',27,white,True)
-    text(26,57,'ELF V0.2.6  |  Design V0.2.7',15,soft)
+    text(26,57,'V0.2.7 Etappe 1',15,soft)
     rr((850,25,1048,55),15,(37,40,47,255))
     text(866,32,'ELF MENU',15,soft,True)
     line([(24,85),(1056,85)],(255,255,255,26),1)
