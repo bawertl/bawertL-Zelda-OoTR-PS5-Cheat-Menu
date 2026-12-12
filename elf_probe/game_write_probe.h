@@ -40,6 +40,7 @@ struct bgh_refill_plan {
     struct bgh_player_diag diag;
     const char *field_reason;
     uint32_t field_key;
+    char gdm_dump[3072];
 };
 static inline const char *bgh_cheat_name(unsigned id){
     switch(id){
@@ -51,6 +52,14 @@ static inline const char *bgh_cheat_name(unsigned id){
     case BGH_ARROWS:return "Unendlich Pfeile";
     case BGH_SEEDS:return "Unendlich Deku-Kerne";
     case BGH_RUPEES:return "Unendlich Rubine";
+    case BGH_FALL:return "Kein Fallschaden";
+    case BGH_DIVE:return "Unendlich Tauchen";
+    case BGH_DEPTH:return "Erhoehte Tauchtiefe (20)";
+    case BGH_JUMP:return "Supersprung";
+    case BGH_SPEED:return "Laufgeschwindigkeit";
+    case BGH_NOCLIP:return "Noclip & Flugmodus";
+    case BGH_OHK:return "Ein-Treffer-Kill";
+    case BGH_DMG_MULT:return "Schadensmultiplikator";
     default:return "Unbekannt";
     }
 }
@@ -182,6 +191,78 @@ static inline void bgh_dump_gamedata_tables(
     }
 }
 
+
+static inline size_t bgh_collect_gamedata_summary(
+    struct bgh_read_context *c,
+    uint64_t mgr,
+    char *out_buf,
+    size_t out_cap
+) {
+    if (!out_buf || !out_cap || !mgr) return 0;
+    size_t pos = 0;
+    out_buf[0] = '\0';
+
+    unsigned char h[40], b[8], obj[40];
+    if (bgh_read_exact(c, mgr + 0xc8, h, sizeof h) == BGH_READ_OK) {
+        uint32_t count = (uint32_t)bgh_read_le(h + 8, 4);
+        uint32_t cap = (uint32_t)bgh_read_le(h + 36, 4);
+        uint64_t entries = bgh_read_le(h + 16, 8);
+        uint64_t table = bgh_read_le(h + 24, 8);
+        int n = snprintf(out_buf + pos, out_cap - pos,
+                         "INT_HDR(count=%u,cap=%u,entries=0x%llx,table=0x%llx):",
+                         count, cap, (unsigned long long)entries, (unsigned long long)table);
+        if (n > 0 && (size_t)n < out_cap - pos) pos += (size_t)n;
+        if (count && count <= 4096 && cap >= count && cap <= BGH_TABLE_CAP &&
+            bgh_heap_pointer(entries) && bgh_heap_pointer(table)) {
+            uint32_t shown = 0;
+            for (uint32_t s = 0; s < cap && shown < 96 && pos + 32 < out_cap; s++) {
+                if (bgh_read_exact(c, table + (uint64_t)s * 8, b, 8) != BGH_READ_OK) break;
+                uint32_t k = (uint32_t)bgh_read_le(b, 4);
+                uint32_t ix = (uint32_t)bgh_read_le(b + 4, 4);
+                if (!k || ix >= count) continue;
+                uint64_t a = entries + (uint64_t)ix * 40;
+                if (bgh_read_exact(c, a, obj, sizeof obj) != BGH_READ_OK) break;
+                if (bgh_read_le(obj, 8) != BGH_INT_VT) continue;
+                uint32_t v1 = (uint32_t)bgh_read_le(obj + 28, 4);
+                n = snprintf(out_buf + pos, out_cap - pos, " [0x%08x=%u@0x%llx]",
+                             k, v1, (unsigned long long)(a + 28));
+                if (n > 0 && (size_t)n < out_cap - pos) pos += (size_t)n;
+                shown++;
+            }
+        }
+    }
+
+    unsigned char bhdr[48], bbucket[8], bval = 0;
+    if (bgh_read_exact(c, mgr, bhdr, sizeof bhdr) == BGH_READ_OK) {
+        uint64_t entries = bgh_read_le(bhdr + 24, 8);
+        uint64_t table = bgh_read_le(bhdr + 32, 8);
+        uint32_t count = (uint32_t)bgh_read_le(bhdr + 16, 4);
+        uint32_t size = (uint32_t)bgh_read_le(bhdr + 44, 4);
+        int n = snprintf(out_buf + pos, out_cap - pos,
+                         " | BOOL_HDR(count=%u,size=%u):", count, size);
+        if (n > 0 && (size_t)n < out_cap - pos) pos += (size_t)n;
+        if (count && size && count <= BGH_TABLE_CAP && size <= BGH_TABLE_CAP &&
+            !(entries & 7u) && !(table & 7u)) {
+            uint32_t shown = 0;
+            for (uint32_t s = 0; s < size && shown < 64 && pos + 24 < out_cap; s++) {
+                if (bgh_read_exact(c, table + (uint64_t)s * 8, bbucket, 8) != BGH_READ_OK) break;
+                uint32_t k = (uint32_t)bgh_read_le(bbucket, 4);
+                uint32_t ix = (uint32_t)bgh_read_le(bbucket + 4, 4);
+                if (!k || ix >= count) continue;
+                uint64_t slot_addr = entries + (uint64_t)ix * 24 + 22;
+                if (bgh_read_exact(c, slot_addr, &bval, 1) != BGH_READ_OK) break;
+                if (bval <= 1) {
+                    n = snprintf(out_buf + pos, out_cap - pos, " [b:0x%08x=%u]",
+                                 k, (unsigned)bval);
+                    if (n > 0 && (size_t)n < out_cap - pos) pos += (size_t)n;
+                    shown++;
+                }
+            }
+        }
+    }
+    return pos;
+}
+
 static inline int bgh_plan_field(struct bgh_read_context *c,struct bgh_refill_plan *p,uint32_t key,uint64_t *addr,uint32_t *value){
     p->field_key=key;p->field_reason=bgh_int_field(c,p->manager,key,addr,value);return !p->field_reason;
 }
@@ -273,6 +354,7 @@ static inline const char *bgh_resolve_refill(struct bgh_read_context *c,unsigned
     if(bgh_read_singleton(c,BGH_GAMEDATA_SLOT,&holder,&p->manager)!=BGH_READ_OK||!bgh_heap_pointer(p->manager)||!bgh_vt(c,p->manager+8,BGH_MAIN+0x4c1f140))return "manager_layout";
     if(bgh_player(c,&player_objects,&p->diag))return "player_identity";
     p->actor=player_objects.entity;p->wrapper=player_objects.wrapper;uint64_t components=player_objects.components;
+    bgh_collect_gamedata_summary(c,p->manager,p->gdm_dump,sizeof p->gdm_dump);
     if(id==BGH_MAGIC){
         uint64_t data=0,player=0,owner=0;unsigned char b[16];uint32_t saved=0;
         if(!bgh_plan_field(c,p,BGH_MAGIC_CAP_KEY,&p->capacity_addr,&p->capacity)||!bgh_plan_field(c,p,BGH_MAGIC_KEY,&data,&saved))return p->field_reason&&!strcmp(p->field_reason,"copy_mismatch")?"field_copy_mismatch":"magic_fields";
@@ -366,6 +448,9 @@ static inline const char *bgh_resolve_refill(struct bgh_read_context *c,unsigned
         p->write_value[1] = (uint8_t)((new_word >> 8) & 0xffu);
         p->write_value[2] = (uint8_t)((new_word >> 16) & 0xffu);
         p->write_value[3] = (uint8_t)((new_word >> 24) & 0xffu);
+    }else if(id==BGH_FALL || id==BGH_DIVE || id==BGH_DEPTH || id==BGH_JUMP ||
+               id==BGH_SPEED || id==BGH_NOCLIP || id==BGH_OHK || id==BGH_DMG_MULT){
+        return "elf_hook_pending_dump_logged";
     }else return "unknown_action";
     if(p->current>p->capacity||!bgh_write_mapped(c,p->addr,p->width)||(p->addr&3u))return "value_or_write_mapping_rejected";
     return NULL;
