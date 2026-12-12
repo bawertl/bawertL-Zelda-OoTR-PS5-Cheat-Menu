@@ -69,7 +69,7 @@ static float get_widget_float(MonoObject*, const char* key) {
     return !std::strcmp(key, "Width") ? screen_w : screen_h;
 }
 static MonoObject* create_imagebox(const char* name, float x, float y, float w, float h, const char* uri, bool strict) {
-    assert(strict && std::strncmp(uri, "file:///Temp/bgh047_", 19) == 0);
+    assert(strict && std::strncmp(uri, "file:///Temp/bgh047_", 20) == 0);
     assert(n_objects < 256);
     if (fail_at == n_objects + 1) return nullptr;
     auto& o = objects[n_objects++];
