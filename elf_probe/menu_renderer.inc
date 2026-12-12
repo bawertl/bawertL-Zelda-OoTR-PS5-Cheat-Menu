@@ -1,13 +1,14 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * bawertL V0.2.3: catalog preview on the proven PUI ImageBox path.
- * No additional hooks or game addresses in the renderer; fixed local requests only.
+ * bawertL V0.4.4: UI-only selection preview.
+ * No game action forwarding from this preview.
  */
 struct bgh_menu_state g_bgh_menu{};
-// Two main widgets plus a lazy, permanently ordered trio for each detail page.
+// Main background, four focus frame sizes, one notice; existing detail page trios.
 // A page's own selection/status are appended above its background exactly once.
-constexpr unsigned BGH_WIDGET_COUNT=2+3*BGH_DETAIL_PAGES;
+constexpr unsigned BGH_MAIN_WIDGETS=6;
+constexpr unsigned BGH_WIDGET_COUNT=BGH_MAIN_WIDGETS+3*BGH_DETAIL_PAGES;
 std::uint32_t g_bgh_handles[BGH_WIDGET_COUNT]{};
-constexpr unsigned bgh_page_slot(unsigned page){return 2+3*page;}
+constexpr unsigned bgh_page_slot(unsigned page){return BGH_MAIN_WIDGETS+3*page;}
 unsigned g_bgh_page=BGH_DETAIL_PAGES;
 std::uint32_t g_bgh_root_handle{};
 struct bgh_status g_bgh_status{};
@@ -17,8 +18,9 @@ unsigned g_bgh_status_bind_errors=0;
 bool g_bgh_hb_due=false;
 float g_bgh_x=0.0f,g_bgh_y=0.0f,g_bgh_scale=1.0f;
 void bgh_widget_id(unsigned i,char* id,size_t cap){
-    if(i<2)std::snprintf(id,cap,"id_bgh023_%s",i==0?"base":"selection");
-    else std::snprintf(id,cap,"id_bgh023_p%u_%s",(i-2)/3,(i-2)%3==0?"body":(i-2)%3==1?"row":"blocked");
+    static const char* names[]={"base","selection","selection_song","selection_flag","selection_foot","grid_note"};
+    if(i<BGH_MAIN_WIDGETS)std::snprintf(id,cap,"id_bgh023_%s",names[i]);
+    else {const unsigned j=i-BGH_MAIN_WIDGETS;std::snprintf(id,cap,"id_bgh023_p%u_%s",j/3,j%3==0?"body":j%3==1?"row":"blocked");}
 }
 unsigned bgh_cached_count(){
     unsigned n=0;for(auto h:g_bgh_handles)if(h)++n;return n;
@@ -45,7 +47,7 @@ void bgh_retire_root(MonoObject* replacement){
     // later adoption cannot put a new background above a surviving row.
     for(unsigned group=0;group<=BGH_DETAIL_PAGES;group++){
         const unsigned begin=group?bgh_page_slot(group-1):0;
-        const unsigned count=group?3:2;
+        const unsigned count=group?3:BGH_MAIN_WIDGETS;
         bool keep=false;
         for(unsigned j=begin+count;j>begin;){
             auto& h=g_bgh_handles[--j];
@@ -144,14 +146,19 @@ bool bgh_menu_create(MonoObject* root){
         release_managed_handle(g_bgh_root_handle);return false;
     }
     if(managed_target(g_bgh_root_handle)!=root)return false;
-    if(managed_target(g_bgh_handles[0])&&managed_target(g_bgh_handles[1]))return true;
+    bool complete=true;for(unsigned i=0;i<BGH_MAIN_WIDGETS;i++)if(!managed_target(g_bgh_handles[i]))complete=false;
+    if(complete)return true;
     if(!bgh_menu_assets_ready())return false;
     float w=get_widget_float(root,"Width"),h=get_widget_float(root,"Height");
     if(!(w>=640.0f&&w<=8192.0f&&h>=360.0f&&h<=8192.0f)){log_line("BGH023 invalid scene size %.0fx%.0f",w,h);return false;}
     float sx=w*0.76f/BGH_MENU_W,sy=h*0.86f/BGH_MENU_H;
     g_bgh_scale=sx<sy?sx:sy;g_bgh_x=(w-BGH_MENU_W*g_bgh_scale)*0.5f;g_bgh_y=(h-BGH_MENU_H*g_bgh_scale)*0.5f;
     if(!bgh_widget(root,0,"base.png",0,0,BGH_MENU_W,BGH_MENU_H)||
-       !bgh_widget(root,1,"selection.png",BGH_CARD_X,BGH_CARD_Y,BGH_CARD_W,BGH_CARD_H))return false;
+       !bgh_widget(root,1,"selection.png",28,100,504,80)||
+       !bgh_widget(root,2,"selection_song.png",28,416,330,80)||
+       !bgh_widget(root,3,"selection_flag.png",834,37,105,31)||
+       !bgh_widget(root,4,"selection_foot.png",28,593,100,75)||
+       !bgh_widget(root,5,"grid_note.png",215,603,650,32))return false;
     log_line("BGH023 menu widgets ready: scene %.0fx%.0f scale=%.2f",w,h,g_bgh_scale);return true;
 }
 bool bgh_page_create(MonoObject* root,unsigned page){
@@ -164,8 +171,9 @@ bool bgh_page_create(MonoObject* root,unsigned page){
     log_line("BGH023 cached page=%u widgets=%u/%u",page,bgh_cached_count(),BGH_WIDGET_COUNT);return true;
 }
 bool bgh_menu_show(MonoObject* root){
-    MonoObject* base=managed_target(g_bgh_handles[0]);MonoObject* sel=managed_target(g_bgh_handles[1]);
-    if(!base||!sel||!g_set_vis||!g_set_x||!g_set_y)return false;
+    MonoObject* base=managed_target(g_bgh_handles[0]);
+    if(!base||!g_set_vis||!g_set_x||!g_set_y)return false;
+    for(unsigned i=1;i<BGH_MAIN_WIDGETS;i++)if(!managed_target(g_bgh_handles[i]))return false;
     if(g_bgh_menu.selected>=BGH_MENU_ITEMS)return false;
     const bool grid=g_bgh_menu.visible&&!g_bgh_menu.detail;
     const bool detail=g_bgh_menu.visible&&g_bgh_menu.detail;
@@ -175,12 +183,15 @@ bool bgh_menu_show(MonoObject* root){
             for(unsigned j=i;j<i+3;j++)if(auto* w=managed_target(g_bgh_handles[j]))set_widget_visible(w,false);
         }
         g_bgh_page=BGH_DETAIL_PAGES;
-        if(grid){
-            const unsigned i=g_bgh_menu.selected;
-            set_widget_xy(sel,g_bgh_x+(BGH_CARD_X+(i%BGH_MENU_COLS)*(BGH_CARD_W+BGH_CARD_GX))*g_bgh_scale,
-                              g_bgh_y+(BGH_CARD_Y+(i/BGH_MENU_COLS)*(BGH_CARD_H+BGH_CARD_GY))*g_bgh_scale);
+        if(g_bgh_menu.focus>=BGH_FOCUS_ITEMS)return false;
+        const auto& f=bgh_focus_boxes[g_bgh_menu.focus];
+        for(unsigned i=1;i<=4;i++){
+            auto* frame=managed_target(g_bgh_handles[i]);
+            if(grid&&i==f.slot)set_widget_xy(frame,g_bgh_x+f.x*g_bgh_scale,g_bgh_y+f.y*g_bgh_scale);
+            set_widget_visible(frame,grid&&i==f.slot);
         }
-        set_widget_visible(base,grid);set_widget_visible(sel,grid);return true;
+        set_widget_visible(managed_target(g_bgh_handles[5]),grid&&g_bgh_menu.blocked);
+        set_widget_visible(base,grid);return true;
     }
     if(g_bgh_menu.row>=bgh_row_counts[g_bgh_menu.selected])return false;
     const unsigned page=bgh_menu_page(&g_bgh_menu);
@@ -192,7 +203,7 @@ bool bgh_menu_show(MonoObject* root){
     const unsigned i=bgh_page_slot(page);
     auto* body=managed_target(g_bgh_handles[i]);auto* row=managed_target(g_bgh_handles[i+1]);auto* msg=managed_target(g_bgh_handles[i+2]);
     if(!body||!row||!msg)return false;
-    set_widget_visible(base,false);set_widget_visible(sel,false);
+    set_widget_visible(base,false);for(unsigned j=1;j<BGH_MAIN_WIDGETS;j++)set_widget_visible(managed_target(g_bgh_handles[j]),false);
     set_widget_xy(row,g_bgh_x+BGH_ROW_X*g_bgh_scale,g_bgh_y+(BGH_ROW_Y+(g_bgh_menu.row%BGH_ROWS_PER_PAGE)*(BGH_ROW_H+BGH_ROW_GY))*g_bgh_scale);
     set_widget_visible(body,true);set_widget_visible(row,true);set_widget_visible(msg,g_bgh_menu.blocked!=0);
     g_bgh_page=page;return true;
@@ -217,13 +228,4 @@ void bgh_menu_update(MonoObject* root,int connected,std::uint32_t buttons){
     }
     log_line("BGH023 menu action=%u selected=%u visible=%u detail=%u row=%u blocked=%u",static_cast<unsigned>(action),g_bgh_menu.selected,g_bgh_menu.visible,g_bgh_menu.detail,g_bgh_menu.row,g_bgh_menu.blocked);
     if(action==BGH_OPEN)bgh_forward_open();
-    if(action==BGH_REQUEST){
-        std::uint64_t now=0;unsigned id=bgh_action_id(g_bgh_menu.selected,g_bgh_menu.row);
-        if(g_receiver_fd>=0&&id&&bgh_now_ms(now)&&bgh_status_live(&g_bgh_status,now)==g_bgh_session){
-            unsigned char packet[BGH_ACTION_SIZE];bgh_action_encode(packet,now,g_bgh_session,id);
-            sockaddr_in dest{};dest.sin_family=AF_INET;dest.sin_port=htons(BGH_STATUS_SOURCE_PORT);dest.sin_addr.s_addr=htonl(INADDR_LOOPBACK);
-            const auto sent=sendto(g_receiver_fd,packet,sizeof packet,MSG_DONTWAIT,reinterpret_cast<const sockaddr*>(&dest),sizeof dest);
-            log_line("BGH023 refill request id=%u sent=%d (not execution proof)",id,sent==sizeof packet?1:0);
-        }else log_line("BGH023 refill request rejected: no fresh target or socket");
-    }
 }

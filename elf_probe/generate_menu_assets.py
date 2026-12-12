@@ -9,6 +9,15 @@ ROOT=Path(__file__).parent
 CAT=json.loads((ROOT/'menu_catalog.json').read_text())
 DE={'Player': 'Spieler', 'Player abilities': 'Spielerfähigkeiten', 'Equipment & Combat': 'Ausrüstung & Kampf', 'Inventory and combat': 'Inventar und Kampf', 'Time Control': 'Zeitsteuerung', '4 times of day': '4 Tageszeiten', 'Switch Age': 'Alterswechsel', 'Child / Adult': 'Kind / Erwachsener', 'Easy Mode': 'Easy Mode', 'Preset': 'Voreinstellung', 'Teleportation': 'Teleportation', '31 destinations': '31 Ziele', 'Ocarina Songs': 'Okarina-Lieder', 'One-Push-Ocarina / Epona': 'Direktauswahl im Untermenü', 'Shop': 'Shop', '19 items': '19 Gegenstände', 'Infinite Health': 'Unendlich Leben', 'Infinite Magic': 'Unendlich Magie', 'No Fall Damage': 'Kein Fallschaden', 'Infinite Diving': 'Unendlich tauchen', 'Increased Dive Depth (20)': 'Erhöhte Tauchtiefe (20)', 'Super Jump': 'Supersprung', 'Super Speed': 'Supertempo', 'Noclip & Fly Mode': 'Noclip & Flugmodus', 'Infinite Rupees': 'Unendlich Rubine', 'Infinite Bombs': 'Unendlich Bomben', 'Infinite Arrows': 'Unendlich Pfeile', 'Infinite Slingshot Ammo': 'Unendlich Schleudermunition', 'Maximum Wallet': 'Maximaler Geldbeutel', '100 Gold Skulltula Tokens': '100 goldene Skulltula-Symbole', 'One Hit Kill': 'Ein-Treffer-Kill', 'Damage Multiplier': 'Schadensmultiplikator', 'Morning 06:00': 'Morgen 06:00', 'Noon 12:00': 'Mittag 12:00', 'Evening 18:00': 'Abend 18:00', 'Midnight 00:00': 'Mitternacht 00:00', 'Switch Age (Child / Adult)': 'Alter wechseln (Kind / Erwachsener)', 'Easy Mode preset': 'Easy Mode – Voreinstellung', 'Kokiri Forest': 'Kokiri-Wald', 'Hyrule Field': 'Hylianische Steppe', 'Kakariko Village': 'Kakariko', 'Market': 'Marktplatz', 'Hyrule Castle / Ganon': 'Schloss Hyrule / Ganon', 'Lost Woods': 'Verlorene Wälder', 'Sacred Forest Meadow': 'Heilige Lichtung', 'Lake Hylia': 'Hylia-See', 'Graveyard': 'Friedhof', 'Death Mountain Trail': 'Todesberg-Pfad', 'Death Mountain Crater': 'Todesberg-Krater', 'Goron City': 'Goronia', 'Zora River': 'Zora-Fluss', "Zora's Domain": 'Zoras Reich', "Zora's Fountain": 'Zoras Quelle', 'Gerudo Valley': 'Gerudotal', 'Gerudo Fortress': 'Gerudo-Festung', 'Haunted Wasteland': 'Gespensterwüste', 'Desert Colossus': 'Wüstenkoloss', 'Deku Tree': 'Deku-Baum', "Dodongo's Cavern": 'Dodongos Höhle', "Jabu-Jabu's Belly": 'Jabu-Jabus Bauch', 'Forest Temple': 'Waldtempel', 'Fire Temple': 'Feuertempel', 'Water Temple': 'Wassertempel', 'Shadow Temple': 'Schattentempel', 'Spirit Temple': 'Geistertempel', 'Bottom of the Well': 'Brunnen', 'Ice Cavern': 'Eishöhle', 'Gerudo Training Ground': 'Gerudo-Trainingsarena', "Ganon's Castle": 'Ganons Schloss', "Zelda's Lullaby": 'Zeldas Wiegenlied', "Scarecrow's Song": 'Vogelscheuchenlied', "Saria's Song": 'Sarias Lied', "Sun's Song": 'Hymne der Sonne', 'Song of Time': 'Hymne der Zeit', 'Song of Storms': 'Hymne des Sturms', "Epona's Song": 'Eponas Lied', 'Deku Shield': 'Deku-Schild', 'Hylian Shield': 'Hylia-Schild', 'Mirror Shield': 'Spiegelschild', 'Goron Tunic': 'Goronen-Rüstung', 'Zora Tunic': 'Zora-Rüstung', 'Iron Boots': 'Eisenstiefel', 'Hover Boots': 'Gleitstiefel', 'Deku Sticks': 'Deku-Stäbe', 'Deku Nuts': 'Deku-Nüsse', 'Bombs': 'Bomben', 'Bombchus': 'Krabbelminen', 'Arrows': 'Pfeile', 'Deku Seeds': 'Deku-Kerne', 'Magic Beans': 'Wundererbsen', 'Kokiri Sword': 'Kokiri-Schwert', "Giant's Knife": 'Langschwert', "Biggoron's Sword": 'Biggoron-Schwert', 'Fairy Slingshot': 'Feenschleuder', 'Fairy Bow': 'Feenbogen'}
 W,H=1080,680
+# Focus IDs: six main tiles, six songs, Shop, Epona, DE, EN.
+# Tuple: x, y, width, height, frame slot, submenu category (-1 = unavailable).
+FOCUS=[(28+i%2*520,100+i//2*91,504,80,1,i if i in (0,1,2,5) else -1) for i in range(6)]
+FOCUS += [(28+i%3*346,416+i//3*90,330,80,2,-1) for i in range(6)]
+FOCUS += [(28,593,100,75,4,-1),(952,593,100,75,4,-1),(834,37,105,31,3,-1),(947,37,105,31,3,-1)]
+# Directions: up, down, left, right. No invisible positions.
+NAV=[(14,2,0,1),(15,3,0,1),(0,4,2,3),(1,5,2,3),(2,6,4,5),(3,8,4,5),
+     (4,9,6,7),(4,10,6,8),(5,11,7,8),(6,12,9,10),(7,12,9,11),(8,13,10,11),
+     (9,14,12,13),(11,15,12,13),(12,0,14,15),(13,1,14,15)]
 X,Y=26,139
 CW,CH=502,106
 GX,GY=24,10
@@ -77,7 +86,7 @@ def home():
         img=img.resize((w*S,h*S),Image.Resampling.LANCZOS)
         im.alpha_composite(img,(int(x*S),int(y*S)))
     text(28,27,'bawertL Zelda OoTR Cheat Menu',25,white,True)
-    text(28,62,'DESIGN V0.4.3  |  LAYOUTTEST',14,soft)
+    text(28,62,'DESIGN V0.4.4  |  BEDIENUNGSTEST',14,soft)
     rr((678,37,818,68),15,card)
     text(692,46,'— / — aktiv',14,pale,True)
     text(900,18,'Language',12,soft,True)
@@ -103,24 +112,30 @@ def home():
         text(x+80,y+49,'Direktauswahl',12,soft)
     symbol('shop',49,602,37);text(47,645,'Shop',13,white,True)
     symbol('epona',989,602,37);text(985,645,'Epona',13,white,True)
-    text(299,616,'NUR LAYOUTTEST – X NICHT VERWENDEN',17,(255,214,155,255),True)
-    text(316,644,'RECHTS + R3  Schließen  |  Navigation unverändert',13,soft)
+    text(290,616,'Steuerkreuz: Auswahl  |  X: Vorschau  |  Kreis: Zurück',14,white,True)
+    text(316,644,'RECHTS + R3  Schließen  |  Keine Spielaktionen',13,soft)
     return im
 
 def page(c,part):
     rows=c['rows'][part*PER:(part+1)*PER];total=(len(c['rows'])+PER-1)//PER
-    im,rr,text,line,dot=shell(DE.get(c['title'],c['title'])+f'    {part+1}/{total}','3 TESTFUNKTIONEN')
+    im,rr,text,line,dot=shell(DE.get(c['title'],c['title'])+f'    {part+1}/{total}','V0.4.4 | NUR BEDIENUNGSTEST')
     for i,label in enumerate(rows):
         y=RY+i*(RH+RG)
         rr((RX,y,RX+RW,y+RH),10,(36,39,47,244))
         text(RX+20,y+11,DE.get(label,label),21,white)
         rr((RX+RW-143,y+8,RX+RW-12,y+RH-8),15,(48,53,62,255))
-        text(RX+RW-124,y+15,'TEST' if label in ('Infinite Health','Infinite Magic','Infinite Bombs') else 'GESPERRT',14,soft,True)
-    text(26,606,'Steuerkreuz: Auswahl / Seite    X: Aktion    Kreis: Zurück',16,soft)
+        text(RX+RW-124,y+15,'GESPERRT',14,soft,True)
+    text(26,606,'Steuerkreuz: Auswahl / Seite    X: Hinweis    Kreis: Zurück',16,soft)
     return im
 
 def border(w,h):
     im,rr,_,_,_=canvas(w,h);rr((2,2,w-3,h-3),12,None,blue,1.5);return im
+
+def grid_note():
+    im,rr,text,_,_=canvas(650,32)
+    rr((0,0,649,31),10,(57,42,30,255))
+    text(18,8,'Nur Vorschau: direkte Aktion nicht verbunden.',15,(255,213,147,255),True)
+    return im
 
 def message():
     im,rr,text,_,_=canvas(MW,MH);rr((0,0,MW-1,MH-1),12,(57,42,30,255));text(17,10,'Nicht verfügbar: Funktion unbestätigt. Keine Aktion ausgeführt.',18,(255,213,147,255),True);return im
@@ -133,10 +148,15 @@ def main():
     p=argparse.ArgumentParser();p.add_argument('--output',type=Path,default=ROOT/'menu_assets.h');args=p.parse_args()
     counts=[len(c['rows']) for c in CAT];starts=[];n=0
     for count in counts:starts.append(n);n+=(count+PER-1)//PER
-    (args.output.parent/'menu_catalog.h').write_text('/* SPDX-License-Identifier: GPL-3.0-only; generated from menu_catalog.json */\n#ifndef BGH_MENU_CATALOG_H\n#define BGH_MENU_CATALOG_H\n#define BGH_MENU_ITEMS '+str(len(CAT))+'u\n#define BGH_ROWS_PER_PAGE '+str(PER)+'u\n#define BGH_DETAIL_PAGES '+str(n)+'u\nstatic const unsigned bgh_row_counts[]={'+','.join(map(str,counts))+'};\nstatic const unsigned bgh_page_starts[]={'+','.join(map(str,starts))+'};\n#endif\n')
+    head=['/* SPDX-License-Identifier: GPL-3.0-only; generated UI geometry */','#ifndef BGH_MENU_CATALOG_H','#define BGH_MENU_CATALOG_H',f'#define BGH_MENU_ITEMS {len(CAT)}u',f'#define BGH_ROWS_PER_PAGE {PER}u',f'#define BGH_DETAIL_PAGES {n}u',f'#define BGH_FOCUS_ITEMS {len(FOCUS)}u','static const unsigned bgh_row_counts[]={'+','.join(map(str,counts))+'};','static const unsigned bgh_page_starts[]={'+','.join(map(str,starts))+'};','struct bgh_focus_box { unsigned x,y,w,h,slot; int category; };','static const struct bgh_focus_box bgh_focus_boxes[]={']
+    head += ['{'+','.join(map(str,r))+'},' for r in FOCUS]
+    head += ['};','static const unsigned bgh_focus_nav[BGH_FOCUS_ITEMS][4]={']
+    head += ['{'+','.join(map(str,r))+'},' for r in NAV]
+    head += ['};','#endif']
+    (args.output.parent/'menu_catalog.h').write_text('\n'.join(head)+'\n')
     result=['/* SPDX-License-Identifier: GPL-3.0-only */','/* Generated real in-game UI textures. */','#ifndef BGH_MENU_ASSETS_H','#define BGH_MENU_ASSETS_H','#include "menu_catalog.h"']
     for k,v in dict(MENU_W=W,MENU_H=H,CARD_X=X,CARD_Y=Y,CARD_W=CW,CARD_H=CH,CARD_GX=GX,CARD_GY=GY,ROW_X=RX,ROW_Y=RY,ROW_W=RW,ROW_H=RH,ROW_GY=RG,MSG_X=MX,MSG_Y=MY,MSG_W=MW,MSG_H=MH).items():result.append(f'#define BGH_{k} {v}')
-    imgs=[('base',home(),W,H),('selection',Image.new('RGBA',(CW*S,CH*S)),CW,CH),('row',border(RW,RH),RW,RH),('blocked',message(),MW,MH)]
+    imgs=[('base',home(),W,H),('selection',border(504,80),504,80),('selection_song',border(330,80),330,80),('selection_flag',border(105,31),105,31),('selection_foot',border(100,75),100,75),('grid_note',grid_note(),650,32),('row',border(RW,RH),RW,RH),('blocked',message(),MW,MH)]
     for ci,c in enumerate(CAT):
         for part in range((counts[ci]+PER-1)//PER):imgs.append((f'page{starts[ci]+part}',page(c,part),W,H))
     total=0
