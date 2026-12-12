@@ -47,11 +47,11 @@ jobs:
         run: |
           cd /tmp/bgh-overlay
           bash scripts/ps5_source_build.sh
-          grep -aFq 'BGH044C1' dist/Common_FPS_ShellUI_v1.2.1.elf
-          grep -aFq 'BGH044C1' dist/Common_FPS_PS5_v1.2.1.elf
-          grep -aFq 'BGH044A1' dist/Common_FPS_ShellUI_v1.2.1.elf
-          grep -aFq 'BGH044S1' dist/Common_FPS_ShellUI_v1.2.1.elf
-          grep -aFq 'BGH044S1' dist/Common_FPS_PS5_v1.2.1.elf
+          grep -aFq 'BGH023C1' dist/Common_FPS_ShellUI_v1.2.1.elf
+          grep -aFq 'BGH023C1' dist/Common_FPS_PS5_v1.2.1.elf
+          grep -aFq 'BGH023A1' dist/Common_FPS_ShellUI_v1.2.1.elf
+          grep -aFq 'BGH023S1' dist/Common_FPS_ShellUI_v1.2.1.elf
+          grep -aFq 'BGH023S1' dist/Common_FPS_PS5_v1.2.1.elf
           grep -aFq 'BGH044 menu widgets ready:' dist/Common_FPS_ShellUI_v1.2.1.elf
           grep -aFq 'BGH044 cached page=' dist/Common_FPS_ShellUI_v1.2.1.elf
       - name: Prepare single-ELF artifact and corresponding source references
@@ -68,16 +68,16 @@ jobs:
           test "$(find . -type f -name '*.elf' | wc -l)" -eq 1
           readelf -h -l -d bawertL_Zelda_ELF_Probe_V0.4.4.elf
           grep -aFq 'SINGLE ELF: observer and overlay controller share existing main loop' bawertL_Zelda_ELF_Probe_V0.4.4.elf
-          grep -aFq 'BGH044 START REFUSED' bawertL_Zelda_ELF_Probe_V0.4.4.elf
+          grep -aFq 'BGH023 START REFUSED' bawertL_Zelda_ELF_Probe_V0.4.4.elf
           grep -aFq 'REFILL PLAYER' bawertL_Zelda_ELF_Probe_V0.4.4.elf
           grep -aFq 'REFILL WRITE_CALL' bawertL_Zelda_ELF_Probe_V0.4.4.elf
           grep -aFq 'REFILL POST_ERROR' bawertL_Zelda_ELF_Probe_V0.4.4.elf
           grep -aFq 'REFILL FIELD' bawertL_Zelda_ELF_Probe_V0.4.4.elf
           grep -aFq 'REFILL READBACK OK' bawertL_Zelda_ELF_Probe_V0.4.4.elf
-          grep -aFq 'BGH044A1' bawertL_Zelda_ELF_Probe_V0.4.4.elf
+          grep -aFq 'BGH023A1' bawertL_Zelda_ELF_Probe_V0.4.4.elf
           grep -aFq 'GAME_READ END' bawertL_Zelda_ELF_Probe_V0.4.4.elf
           grep -aFq 'MENU OPEN EVENT' bawertL_Zelda_ELF_Probe_V0.4.4.elf
-          grep -aFq 'BGH044C1' bawertL_Zelda_ELF_Probe_V0.4.4.elf
+          grep -aFq 'BGH023C1' bawertL_Zelda_ELF_Probe_V0.4.4.elf
           sha256sum *.elf > SHA256.txt
           cat SHA256.txt
       - uses: actions/upload-artifact@v4
