@@ -14,7 +14,7 @@ for compiler in "${CC_GCC:-gcc}" "${CC_CLANG:-clang}"; do
     echo 'Unexpected independent entry point or blocking/thread/process dependency'; exit 1
   fi
   nm -u "$T/worker.o" | grep -Eq " U mdbg_copyout$"
-  nm -u "$T/worker.o" | grep -Eq " U mdbg_copyin$"
+nm --defined-only "$T/worker.o" | grep -Eq ' [tT] ps5dbg_write_mem$'
   if nm -u "$T/worker.o" | grep -Eq " U (mdbg_setchar|mdbg_setshort|mdbg_setint|mdbg_setlong|ptrace)$"; then
     echo "Unexpected game write/remote-control primitive"; exit 1
   fi
