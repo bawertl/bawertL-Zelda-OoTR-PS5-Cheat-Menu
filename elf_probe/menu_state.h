@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * V0.2.7 Etappe 1: direct One-Push on single-row tiles (Age, Easy Mode)
- * and local switch preview; original three request IDs unchanged.
+ * V0.2.7 Etappe 1: direct One-Push on single-row tiles (Age, Easy Mode),
+ * Easy Mode sub-menu switch sync, and local switch preview.
  */
 #ifndef BGH_MENU_STATE_H
 #define BGH_MENU_STATE_H
@@ -28,6 +28,19 @@ static inline unsigned bgh_menu_page(const struct bgh_menu_state *s){
 static inline int bgh_is_one_push_tile(unsigned selected){
     return selected < BGH_MENU_ITEMS && bgh_row_counts[selected] == 1u && bgh_action_id(selected, 0u) != 0u;
 }
+static inline void bgh_sync_easy_submenus(struct bgh_menu_state *s, unsigned on){
+    uint8_t val = on ? 1u : 0u;
+    if (BGH_MENU_ITEMS > 0u) {
+        for (unsigned r = 0u; r < bgh_row_counts[0u] && r < 3u; r++) {
+            s->switches[0u][r] = val;
+        }
+    }
+    if (BGH_MENU_ITEMS > 1u) {
+        for (unsigned r = 1u; r < bgh_row_counts[1u] && r <= 4u; r++) {
+            s->switches[1u][r] = val;
+        }
+    }
+}
 static inline enum bgh_menu_action bgh_menu_step(struct bgh_menu_state *s,int connected,uint32_t buttons){
     if(!connected){unsigned was=s->visible;bgh_menu_reset(s);return was?BGH_CLOSE:BGH_NONE;}
     uint32_t edges=buttons & ~s->previous;s->previous=buttons;
@@ -42,8 +55,10 @@ static inline enum bgh_menu_action bgh_menu_step(struct bgh_menu_state *s,int co
     uint32_t nav=edges&(BGH_UP|BGH_DOWN|BGH_LEFT|BGH_RIGHT);
     if(s->detail){
         if(edges&BGH_CROSS){
+            unsigned act = bgh_action_id(s->selected,s->row);
             s->switches[s->selected][s->row]^=1u;
-            if(bgh_action_id(s->selected,s->row)){s->blocked=0;return BGH_REQUEST;}
+            if(act == BGH_EASY) bgh_sync_easy_submenus(s, s->switches[s->selected][s->row]);
+            if(act){s->blocked=0;return BGH_REQUEST;}
             s->blocked=1;return BGH_PREVIEW;
         }
         const unsigned old=s->row, count=bgh_row_counts[s->selected];
@@ -58,9 +73,11 @@ static inline enum bgh_menu_action bgh_menu_step(struct bgh_menu_state *s,int co
     }
     if(edges&BGH_CROSS){
         if(bgh_is_one_push_tile(s->selected)){
+            unsigned act = bgh_action_id(s->selected,0u);
             s->detail=0;s->row=0;
             s->switches[s->selected][0]^=1u;
-            if(bgh_action_id(s->selected,0u)){s->blocked=0;return BGH_REQUEST;}
+            if(act == BGH_EASY) bgh_sync_easy_submenus(s, s->switches[s->selected][0]);
+            if(act){s->blocked=0;return BGH_REQUEST;}
             s->blocked=1;return BGH_PREVIEW;
         }
         s->detail=1;s->row=s->blocked=0;return BGH_CONFIRM;

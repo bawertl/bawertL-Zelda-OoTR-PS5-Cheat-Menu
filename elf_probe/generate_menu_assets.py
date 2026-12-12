@@ -37,14 +37,14 @@ def shell(title,sub):
     rr((5,7,W-6,H-3),28,(0,0,0,55))
     rr((9,3,W-10,H-8),24,(14,19,29,248),(255,255,255,46),1)
     text(26,23,'bawertL Zelda OoTR Cheat Menu',27,white,True)
-    text(26,57,'V0.2.7 Etappe 1',15,soft)
+    text(26,57,'0.2.7 Etappe 1',15,soft)
     rr((850,25,1048,55),15,(37,40,47,255))
     text(866,32,'ELF MENU',15,soft,True)
     line([(24,85),(1056,85)],(255,255,255,26),1)
     text(26,95,title,19,white,True)
     line([(24,630),(1056,630)],(255,255,255,26),1)
     text(26,640,'RIGHT + R3  Open / Close',15,blue,True)
-    text(438,640,'ON/OFF: selection only; game effect not confirmed',15,soft)
+    text(438,640,'AN/AUS: Auswahlansicht; Spielwirkung unbestaetigt',15,soft)
     return im,rr,text,line,dot
 
 def icon(kind,x,y,rr,line,dot):
@@ -74,13 +74,13 @@ def melody_bits(k):
     return MASK['scarecrow'] if k==1 else MASK['songs'][1] if k==6 else MASK['songs'][k]
 
 def home():
-    im,rr,text,line,dot=shell('Categories','')
+    im,rr,text,line,dot=shell('Kategorien','')
     for i,c in enumerate(CAT):
         x=X+(i%2)*(CW+GX);y=Y+(i//2)*(CH+GY)
         rr((x,y,x+CW,y+CH),13,CARD,EDGE)
         if i==6:
             # Six songs and Epona remain one existing selectable category.
-            text(x+16,y+12,'Ocarina Songs / Epona',20,white,True)
+            text(x+16,y+12,'Okarina-Melodien / Epona',20,white,True)
             for k in range(7):
                 xx=x+37+k*61;yy=y+65
                 dot(xx,yy,22,(14,19,29,255));mask_icon(im,melody_bits(k),xx,yy,32)
@@ -89,7 +89,7 @@ def home():
             text(x+78,y+22,c['title'],23,white,True)
             text(x+78,y+57,c['subtitle'],15,soft)
         line([(x+CW-29,y+45),(x+CW-21,y+53),(x+CW-29,y+61)],white,2.5)
-    text(28,606,'D-pad: Select    X: Open category    Circle: Close',18,soft)
+    text(28,606,'Steuerkreuz: Auswaehlen    X: Kategorie oeffnen    Kreis: Schliessen',18,soft)
     return im
 
 def switch(im_rr_text_dot,on,x,y):
@@ -135,7 +135,7 @@ def page(c,part):
         else:
             text(RX+22,y+12,label,21,white)
         switch((rr,text,dot),False,RX+SX,y+SY)
-    text(26,608,'D-pad: Select / page    X: Toggle    Circle: Back',17,soft)
+    text(26,608,'Steuerkreuz: Auswaehlen / Seite    X: Umschalten    Kreis: Zurueck',17,soft)
     return im
 
 def switch_on():
@@ -153,7 +153,7 @@ def border(w,h):
 def message():
     im,rr,text,_,_=canvas(MW,MH)
     rr((0,0,MW-1,MH-1),11,(37,40,47,255),(82,224,246,180))
-    text(15,8,'Preview only: this switch sends no game action.',16,soft)
+    text(15,8,'Nur Vorschau: Dieser Schalter sendet keine Spielaktion.',16,soft)
     return im
 
 def png(im,w,h):
