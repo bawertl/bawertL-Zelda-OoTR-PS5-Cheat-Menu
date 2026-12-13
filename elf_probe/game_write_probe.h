@@ -217,6 +217,89 @@ static inline const char *bgh_resolve_magic_readonly(struct bgh_read_context *c,
     if(p->current>p->capacity||p->addr==p->capacity_addr||(p->addr&3u))return "value_rejected";
     return NULL;
 }
+struct bgh_ro_telemetry_sample {
+    uint64_t entity;
+    uint64_t components;
+    uint64_t movement;
+    uint64_t wrapper;
+    uint64_t manager;
+    uint32_t move_00;
+    uint32_t move_08;
+    uint32_t move_10;
+    uint32_t move_18;
+    uint32_t move_20;
+    uint32_t move_28;
+    uint32_t wrap_1d50;
+    uint32_t wrap_1d54;
+    uint32_t wrap_1d58;
+    uint32_t wrap_1d5c;
+    uint64_t comp_2b8;
+    uint64_t comp_358;
+    uint32_t mgr_c8_cnt;
+    uint32_t mgr_c8_cap;
+};
+
+static inline const char *bgh_read_telemetry_ro(struct bgh_read_context *c,
+                                                struct bgh_ro_telemetry_sample *out) {
+    if (!c || !out) return "bad_arg";
+    memset(out, 0, sizeof *out);
+
+    const char *why = bgh_profile(c);
+    if (why) return why;
+
+    struct bgh_game_sample state = bgh_read_game(c);
+    if (state.result != BGH_READ_OK || !state.coherent || state.event_result != BGH_READ_OK)
+        return "game_state_unverified";
+    if (state.loading || state.event_active)
+        return "loading_or_event";
+
+    uint64_t holder = 0;
+    if (bgh_read_singleton(c, BGH_GAMEDATA_SLOT, &holder, &out->manager) != BGH_READ_OK ||
+        !bgh_heap_pointer(out->manager) ||
+        !bgh_vt(c, out->manager + 8, BGH_MAIN + 0x4c1f140))
+        return "manager_layout";
+
+    unsigned char mh[40];
+    if (bgh_read_exact(c, out->manager + 0xc8, mh, sizeof mh) == BGH_READ_OK) {
+        out->mgr_c8_cnt = (uint32_t)bgh_read_le(mh + 8, 4);
+        out->mgr_c8_cap = (uint32_t)bgh_read_le(mh + 36, 4);
+    }
+
+    struct bgh_player_objects po = {0};
+    struct bgh_player_diag diag = {0};
+    if (bgh_player(c, &po, &diag))
+        return "player_identity";
+
+    out->entity = po.entity;
+    out->components = po.components;
+    out->movement = po.movement;
+    out->wrapper = po.wrapper;
+
+    unsigned char mbuf[0x30];
+    if (bgh_guest_range(po.movement, sizeof mbuf) &&
+        bgh_read_exact(c, po.movement, mbuf, sizeof mbuf) == BGH_READ_OK) {
+        out->move_00 = (uint32_t)bgh_read_le(mbuf + 0x00, 4);
+        out->move_08 = (uint32_t)bgh_read_le(mbuf + 0x08, 4);
+        out->move_10 = (uint32_t)bgh_read_le(mbuf + 0x10, 4);
+        out->move_18 = (uint32_t)bgh_read_le(mbuf + 0x18, 4);
+        out->move_20 = (uint32_t)bgh_read_le(mbuf + 0x20, 4);
+        out->move_28 = (uint32_t)bgh_read_le(mbuf + 0x28, 4);
+    }
+
+    if (po.wrapper >= BGH_HEAP_MIN && bgh_guest_range(po.wrapper + 0x1d50, 16u)) {
+        unsigned char wbuf[16];
+        if (bgh_read_exact(c, po.wrapper + 0x1d50, wbuf, sizeof wbuf) == BGH_READ_OK) {
+            out->wrap_1d50 = (uint32_t)bgh_read_le(wbuf + 0x00, 4);
+            out->wrap_1d54 = (uint32_t)bgh_read_le(wbuf + 0x04, 4);
+            out->wrap_1d58 = (uint32_t)bgh_read_le(wbuf + 0x08, 4);
+            out->wrap_1d5c = (uint32_t)bgh_read_le(wbuf + 0x0c, 4);
+        }
+    }
+
+    (void)bgh_ptr(c, po.components + 0x2b8, &out->comp_2b8);
+    (void)bgh_ptr(c, po.components + 0x358, &out->comp_358);
+    return NULL;
+}
 static inline int bgh_same_plan(const struct bgh_refill_plan *a,const struct bgh_refill_plan *b){return a->addr==b->addr&&a->actor==b->actor&&a->manager==b->manager&&a->wrapper==b->wrapper&&a->component==b->component&&a->capacity_addr==b->capacity_addr&&a->capacity==b->capacity&&a->current==b->current&&a->width==b->width;}
 /* Read back after SDK success. Stop immediately on SDK failure; never report in-game effect here. */
 static inline const char *bgh_commit_refill(struct bgh_read_context *c,const struct bgh_refill_plan *p,int (*copyin)(void*,uint64_t,const void*,size_t),int *rc,int *attempted){
