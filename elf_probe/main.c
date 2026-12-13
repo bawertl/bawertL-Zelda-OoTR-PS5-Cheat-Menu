@@ -714,14 +714,147 @@ void bgh_probe_start(void){
     report("SINGLE ELF: observer and overlay controller share existing main loop; no new thread or process\n");
     report("BGH023 singleton source port %u claimed before upstream worker\n",BGH_STATUS_SOURCE_PORT);
     report("WATCH persistent target gate 1 Hz; process metadata only, not foreground or guest build proof; verbose diagnostic ends after 120s\n");
-    report("REFILL tests: Health, Magic, Bombs; off by default; 120 s per activation; structural profile checks; no full build-ID proof\n");
+    report("REFILL tests: Health, Magic, Bombs; off by default; 120 s per activation; RO_PROBE 1 Hz active (v0.4.9-ro1)\n");
     (void)observe_init(&embedded);
 }
+
+#ifndef TEST_EMBEDDED
+/* Dedicated 1 Hz read-only diagnostic sampler for gameplay/state/movement/wrapper
+ * fields. Does not touch game_read_disabled, game_samples, or write_disabled. */
+struct bgh_ro_probe_state {
+    uint64_t session;
+    uint64_t last_ms;
+    uint64_t seq;
+    int has_prev;
+    int age;
+    int loading;
+    int event_active;
+    struct bgh_ro_telemetry_sample telem;
+    char last_err[64];
+};
+static struct bgh_ro_probe_state ro_probe;
+
+static int ro_probe_copyout(void *opaque, uint64_t host, void *out, size_t size) {
+    const pid_t pid = *(const pid_t *)opaque;
+    if (pid <= 0 || pid == getpid()) return -1;
+    return mdbg_copyout(pid, (intptr_t)host, out, size);
+}
+
+static int ro_probe_same(const struct bgh_ro_probe_state *a,
+                         int age, int loading, int event_active,
+                         const struct bgh_ro_telemetry_sample *t) {
+    return a->age == age &&
+           a->loading == loading &&
+           a->event_active == event_active &&
+           a->telem.entity == t->entity &&
+           a->telem.components == t->components &&
+           a->telem.movement == t->movement &&
+           a->telem.wrapper == t->wrapper &&
+           a->telem.manager == t->manager &&
+           a->telem.move_00 == t->move_00 &&
+           a->telem.move_08 == t->move_08 &&
+           a->telem.move_10 == t->move_10 &&
+           a->telem.move_18 == t->move_18 &&
+           a->telem.move_20 == t->move_20 &&
+           a->telem.move_28 == t->move_28 &&
+           a->telem.wrap_1d50 == t->wrap_1d50 &&
+           a->telem.wrap_1d54 == t->wrap_1d54 &&
+           a->telem.wrap_1d58 == t->wrap_1d58 &&
+           a->telem.wrap_1d5c == t->wrap_1d5c &&
+           a->telem.comp_2b8 == t->comp_2b8 &&
+           a->telem.comp_358 == t->comp_358 &&
+           a->telem.mgr_c8_cnt == t->mgr_c8_cnt &&
+           a->telem.mgr_c8_cap == t->mgr_c8_cap;
+}
+
+static void ro_probe_tick(uint64_t now) {
+    if (!watch_session || !watch_list) {
+        ro_probe.session = 0;
+        ro_probe.has_prev = 0;
+        ro_probe.last_err[0] = 0;
+        return;
+    }
+    if (ro_probe.session != watch_session) {
+        uint64_t prev_last = ro_probe.last_ms;
+        memset(&ro_probe, 0, sizeof ro_probe);
+        ro_probe.session = watch_session;
+        ro_probe.last_ms = prev_last;
+    }
+    if (ro_probe.last_ms && now >= ro_probe.last_ms && now - ro_probe.last_ms < 1000u)
+        return;
+    ro_probe.last_ms = now;
+
+    const struct observed expected = watch_target;
+    if (!confirm_target(&expected, watch_list)) return;
+
+    size_t map_count = 0;
+    struct vm_region *maps = action_maps(expected.pid, &map_count);
+    if (!maps || !map_count) {
+        free(maps);
+        return;
+    }
+
+    pid_t pid = expected.pid;
+    struct bgh_read_context gc = {.maps = maps, .map_count = map_count, .copyout = ro_probe_copyout, .opaque = &pid};
+    struct bgh_game_sample gs = bgh_read_game(&gc);
+
+    struct bgh_read_context tc = {.maps = maps, .map_count = map_count, .copyout = ro_probe_copyout, .opaque = &pid, .max_calls = 512, .max_bytes = 16384};
+    struct bgh_ro_telemetry_sample cur = {0};
+    const char *why = bgh_read_telemetry_ro(&tc, &cur);
+    free(maps);
+
+    if (!confirm_target(&expected, watch_list)) return;
+
+    if (why) {
+        if (strcmp(ro_probe.last_err, why) != 0) {
+            snprintf(ro_probe.last_err, sizeof ro_probe.last_err, "%s", why);
+            report("RO_PROBE ERR seq=%" PRIu64 " pid=%d session=%" PRIu64 " why=%s age=%d loading=%d ev=%d\n",
+                   ++ro_probe.seq, (int)pid, watch_session, why, gs.age, gs.loading, gs.event_active);
+        }
+        return;
+    }
+
+    ro_probe.last_err[0] = 0;
+    if (!ro_probe.has_prev) {
+        ro_probe.has_prev = 1;
+        ro_probe.age = gs.age;
+        ro_probe.loading = gs.loading;
+        ro_probe.event_active = gs.event_active;
+        ro_probe.telem = cur;
+        report("RO_PROBE INIT seq=%" PRIu64 " pid=%d session=%" PRIu64 " age=%d loading=%d ev=%d mgr_cnt=%u/%u move=[%u,%u,%u,%u,%u,%u] wrap=[%u,%u,%u,%u] c2b8=0x%" PRIx64 " c358=0x%" PRIx64 "\n",
+               ++ro_probe.seq, (int)pid, watch_session, gs.age, gs.loading, gs.event_active,
+               cur.mgr_c8_cnt, cur.mgr_c8_cap,
+               cur.move_00, cur.move_08, cur.move_10, cur.move_18, cur.move_20, cur.move_28,
+               cur.wrap_1d50, cur.wrap_1d54, cur.wrap_1d58, cur.wrap_1d5c,
+               cur.comp_2b8, cur.comp_358);
+    } else if (!ro_probe_same(&ro_probe, gs.age, gs.loading, gs.event_active, &cur)) {
+        report("RO_PROBE DIFF seq=%" PRIu64 " pid=%d session=%" PRIu64 " age:%d->%d load:%d->%d ev:%d->%d cnt:%u->%u move00:%u->%u move08:%u->%u move10:%u->%u move18:%u->%u move20:%u->%u move28:%u->%u wrap1d50:%u->%u wrap1d54:%u->%u wrap1d58:%u->%u wrap1d5c:%u->%u c2b8:0x%" PRIx64 "->0x%" PRIx64 " c358:0x%" PRIx64 "->0x%" PRIx64 "\n",
+               ++ro_probe.seq, (int)pid, watch_session,
+               ro_probe.age, gs.age, ro_probe.loading, gs.loading, ro_probe.event_active, gs.event_active,
+               ro_probe.telem.mgr_c8_cnt, cur.mgr_c8_cnt,
+               ro_probe.telem.move_00, cur.move_00, ro_probe.telem.move_08, cur.move_08,
+               ro_probe.telem.move_10, cur.move_10, ro_probe.telem.move_18, cur.move_18,
+               ro_probe.telem.move_20, cur.move_20, ro_probe.telem.move_28, cur.move_28,
+               ro_probe.telem.wrap_1d50, cur.wrap_1d50, ro_probe.telem.wrap_1d54, cur.wrap_1d54,
+               ro_probe.telem.wrap_1d58, cur.wrap_1d58, ro_probe.telem.wrap_1d5c, cur.wrap_1d5c,
+               ro_probe.telem.comp_2b8, cur.comp_2b8, ro_probe.telem.comp_358, cur.comp_358);
+        ro_probe.age = gs.age;
+        ro_probe.loading = gs.loading;
+        ro_probe.event_active = gs.event_active;
+        ro_probe.telem = cur;
+    }
+}
+#endif
+
 void bgh_probe_tick(void){
     if(!worker_started)return;
     watch_tick();
     if(!embedded.finished)observe_step(&embedded);
     action_tick();
+#ifndef TEST_EMBEDDED
+    uint64_t ro_now = 0;
+    if (mono_ms(&ro_now) == 0) ro_probe_tick(ro_now);
+#endif
     /* Keep log open for sparse lifecycle transitions after diagnostic window. */
 }
 #else
