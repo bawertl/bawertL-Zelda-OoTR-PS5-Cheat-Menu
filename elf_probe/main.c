@@ -51,7 +51,7 @@ static void report(const char *fmt,...) {
  * irrespective of how many names or criteria match. No target is activated. */
 #define MAX_PROCS 4096u
 #define PATH_CAP 1024u
-#define WINDOW_SECONDS 1u
+#define WINDOW_SECONDS 120u
 struct observed {
     pid_t pid, ppid;
     int64_t start_sec, start_usec;
@@ -296,7 +296,7 @@ static void observe_finish(struct probe_observer *s,unsigned elapsed){
     report("TIMING snapshot_samples=%u total_ms=%" PRIu64 " max_ms=%" PRIu64 " mean_ms=%.2f; excludes VM and pad calls\n",s->timed_scans,s->scan_ms_total,s->scan_ms_max,s->timed_scans?(double)s->scan_ms_total/s->timed_scans:0.0);
     report("SUMMARY unique_observations=%u last_candidates=%u bridge_packets=%u bridge_errors=%u bridge_rejected=%u combos=%u\n",s->ever_unique,s->candidate_count,s->pad.packets,s->pad.errors,s->pad.rejected,s->pad.combos);
     report("END observation t=%us scans=%u errors=%u last_strong=%u last_weak=%u; %s; observer itself does not write; overlay remains resident\n",elapsed,s->scans,s->errors,s->strong,s->weak,s->have?"metadata and bounded read candidates only":"no successful snapshot");
-    toast("Observation done (1s). Telemetry RO active.");
+    toast("Observation done (120s). Telemetry RO active.");
     free(s->prev);free(s->curr);s->prev=s->curr=NULL;s->result=s->have?0:2;s->finished=1;
 }
 static void observe_scan(struct probe_observer *s,unsigned elapsed){
