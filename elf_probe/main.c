@@ -717,6 +717,7 @@ void bgh_probe_start(void){
     report("REFILL tests: Health, Magic, Bombs; off by default; 120 s per activation; structural profile checks; no full build-ID proof\n");
     (void)observe_init(&embedded);
 }
+#ifndef TEST_EMBEDDED
 static uint64_t magic_ro_last, magic_ro_session, magic_ro_seq;
 static int magic_ro_has_prev;
 static uint32_t magic_ro_prev_cur, magic_ro_prev_cap;
@@ -770,12 +771,15 @@ static void magic_readonly_tick(uint64_t now){
         magic_ro_prev_cap=p.capacity;
     }
 }
+#endif
 void bgh_probe_tick(void){
     if(!worker_started)return;
     watch_tick();
     if(!embedded.finished)observe_step(&embedded);
+#ifndef TEST_EMBEDDED
     uint64_t now=0;
     if(mono_ms(&now)==0)magic_readonly_tick(now);
+#endif
     action_tick();
     /* Keep log open for sparse lifecycle transitions after diagnostic window. */
 }

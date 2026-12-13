@@ -56,5 +56,8 @@ int main(void){
     bgh_action_encode(packet,2000,1000,BGH_MAGIC);assert(bgh_action_accept(packet,sizeof packet,2001,1000,&last)==BGH_MAGIC);assert(!bgh_action_accept(packet,sizeof packet,2001,1000,&last));
     bgh_action_encode(packet,2002,1000,9);assert(!bgh_action_accept(packet,sizeof packet,2002,1000,&last));
     bgh_action_encode(packet,2002,1000,BGH_MAGIC);assert(!bgh_action_accept(packet,sizeof packet,2002,999,&last));assert(!bgh_action_accept(packet,sizeof packet,4000,1000,&last));packet[31]=1;assert(!bgh_action_accept(packet,sizeof packet,2002,1000,&last));
+    init(&f);maps[1].prot=1;c=ctx(&f);
+    assert(!bgh_resolve_magic_readonly(&c,&a)&&a.current==100&&a.capacity==240&&f.writes==0);
+    maps[1].prot=3;
     puts("Refill resolver: separate roles, fallback paths, conflicting players, precise field errors, busy magic, bounds, permissions and readback/packet fixtures passed");return 0;
 }
