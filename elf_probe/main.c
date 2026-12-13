@@ -51,7 +51,7 @@ static void report(const char *fmt,...) {
  * irrespective of how many names or criteria match. No target is activated. */
 #define MAX_PROCS 4096u
 #define PATH_CAP 1024u
-#define WINDOW_SECONDS 120u
+#define WINDOW_SECONDS 1u
 struct observed {
     pid_t pid, ppid;
     int64_t start_sec, start_usec;
@@ -296,6 +296,7 @@ static void observe_finish(struct probe_observer *s,unsigned elapsed){
     report("TIMING snapshot_samples=%u total_ms=%" PRIu64 " max_ms=%" PRIu64 " mean_ms=%.2f; excludes VM and pad calls\n",s->timed_scans,s->scan_ms_total,s->scan_ms_max,s->timed_scans?(double)s->scan_ms_total/s->timed_scans:0.0);
     report("SUMMARY unique_observations=%u last_candidates=%u bridge_packets=%u bridge_errors=%u bridge_rejected=%u combos=%u\n",s->ever_unique,s->candidate_count,s->pad.packets,s->pad.errors,s->pad.rejected,s->pad.combos);
     report("END observation t=%us scans=%u errors=%u last_strong=%u last_weak=%u; %s; observer itself does not write; overlay remains resident\n",elapsed,s->scans,s->errors,s->strong,s->weak,s->have?"metadata and bounded read candidates only":"no successful snapshot");
+    toast("Observation done (1s). Telemetry RO active.");
     free(s->prev);free(s->curr);s->prev=s->curr=NULL;s->result=s->have?0:2;s->finished=1;
 }
 static void observe_scan(struct probe_observer *s,unsigned elapsed){
@@ -718,57 +719,112 @@ void bgh_probe_start(void){
     (void)observe_init(&embedded);
 }
 #ifndef TEST_EMBEDDED
-static uint64_t magic_ro_last, magic_ro_session, magic_ro_seq;
-static int magic_ro_has_prev;
-static uint32_t magic_ro_prev_cur, magic_ro_prev_cap;
-static const char *magic_ro_last_err;
-static void magic_readonly_reset(uint64_t session){
-    magic_ro_session=session;
-    magic_ro_last=0;
-    magic_ro_seq=0;
-    magic_ro_has_prev=0;
-    magic_ro_prev_cur=0;
-    magic_ro_prev_cap=0;
-    magic_ro_last_err=NULL;
+static uint64_t telem_ro_last, telem_ro_session, telem_ro_seq;
+static int telem_ro_has_prev;
+static struct bgh_ro_telemetry_sample telem_ro_prev;
+static const char *telem_ro_last_err;
+
+static void telem_ro_reset(uint64_t session) {
+    telem_ro_session = session;
+    telem_ro_last = 0;
+    telem_ro_seq = 0;
+    telem_ro_has_prev = 0;
+    memset(&telem_ro_prev, 0, sizeof telem_ro_prev);
+    telem_ro_last_err = NULL;
 }
-static void magic_readonly_tick(uint64_t now){
-    if(magic_ro_session!=watch_session){
-        magic_readonly_reset(watch_session);
-        if(watch_session)report("MAGIC_RO session=%" PRIu64 " mode=read_only armed=1\n",watch_session);
+
+static int telem_ro_differs(const struct bgh_ro_telemetry_sample *a,
+                            const struct bgh_ro_telemetry_sample *b) {
+    return a->entity != b->entity ||
+           a->components != b->components ||
+           a->movement != b->movement ||
+           a->wrapper != b->wrapper ||
+           a->manager != b->manager ||
+           a->move_00 != b->move_00 ||
+           a->move_08 != b->move_08 ||
+           a->move_10 != b->move_10 ||
+           a->move_18 != b->move_18 ||
+           a->move_20 != b->move_20 ||
+           a->move_28 != b->move_28 ||
+           a->wrap_1d50 != b->wrap_1d50 ||
+           a->wrap_1d54 != b->wrap_1d54 ||
+           a->wrap_1d58 != b->wrap_1d58 ||
+           a->wrap_1d5c != b->wrap_1d5c ||
+           a->comp_2b8 != b->comp_2b8 ||
+           a->comp_358 != b->comp_358 ||
+           a->mgr_c8_cnt != b->mgr_c8_cnt ||
+           a->mgr_c8_cap != b->mgr_c8_cap;
+}
+
+static void telem_ro_tick(uint64_t now) {
+    if (telem_ro_session != watch_session) {
+        telem_ro_reset(watch_session);
+        if (watch_session)
+            report("TELEMETRY_RO session=%" PRIu64 " mode=read_only armed=1\n", watch_session);
     }
-    if(!embedded.finished||!watch_session||!watch_list||game_read_disabled)return;
-    if(magic_ro_last&&now>=magic_ro_last&&now-magic_ro_last<1000u)return;
-    magic_ro_last=now;
-    const struct observed expected=watch_target;pid_t pid=expected.pid;
-    if(!confirm_target(&expected,watch_list))return;
-    size_t count=0;struct vm_region *maps=action_maps(pid,&count);
-    if(!maps)return;
-    struct bgh_read_context c={.copyout=game_copyout,.opaque=&pid,.maps=maps,.map_count=count,.max_calls=512,.max_bytes=16384};
-    struct bgh_refill_plan p={0};
-    const char *why=bgh_resolve_magic_readonly(&c,&p);
-    int same=confirm_target(&expected,watch_list);
+    if (!watch_session || !watch_list || game_read_disabled) return;
+    if (telem_ro_last && now >= telem_ro_last && now - telem_ro_last < 1000u) return;
+    telem_ro_last = now;
+
+    const struct observed expected = watch_target;
+    pid_t pid = expected.pid;
+    if (!confirm_target(&expected, watch_list)) return;
+
+    size_t count = 0;
+    struct vm_region *maps = action_maps(pid, &count);
+    if (!maps) return;
+
+    struct bgh_read_context c = {
+        .copyout = game_copyout,
+        .opaque = &pid,
+        .maps = maps,
+        .map_count = count,
+        .max_calls = 512,
+        .max_bytes = 16384
+    };
+    struct bgh_ro_telemetry_sample cur = {0};
+    const char *why = bgh_read_telemetry_ro(&c, &cur);
+    int same = confirm_target(&expected, watch_list);
     free(maps);
-    if(!same)return;
-    if(why){
-        if(!magic_ro_last_err||strcmp(magic_ro_last_err,why)!=0){
-            magic_ro_last_err=why;
-            report("MAGIC_RO STATUS id=2 pid=%d session=%" PRIu64 " state=unavailable reason=%s calls=%u bytes=%u mode=read_only\n",(int)pid,watch_session,why,c.calls,c.bytes);
+    if (!same) return;
+
+    if (why) {
+        if (!telem_ro_last_err || strcmp(telem_ro_last_err, why) != 0) {
+            telem_ro_last_err = why;
+            report("TELEMETRY_RO STATUS pid=%d session=%" PRIu64 " state=unavailable reason=%s calls=%u bytes=%u mode=read_only\n",
+                   (int)pid, watch_session, why, c.calls, c.bytes);
         }
         return;
     }
-    magic_ro_last_err=NULL;
-    magic_ro_seq++;
-    unsigned pct=p.capacity?(p.current*100u)/p.capacity:0u;
-    if(!magic_ro_has_prev){
-        magic_ro_has_prev=1;
-        magic_ro_prev_cur=p.current;
-        magic_ro_prev_cap=p.capacity;
-        report("MAGIC_RO READ id=2 seq=%" PRIu64 " pid=%d session=%" PRIu64 " current=%u capacity=%u pct=%u calls=%u bytes=%u mode=read_only\n",magic_ro_seq,(int)pid,watch_session,p.current,p.capacity,pct,c.calls,c.bytes);
-    }else if(p.current!=magic_ro_prev_cur||p.capacity!=magic_ro_prev_cap){
-        int32_t delta=(int32_t)p.current-(int32_t)magic_ro_prev_cur;
-        report("MAGIC_RO DELTA id=2 seq=%" PRIu64 " pid=%d session=%" PRIu64 " prev=%u current=%u delta=%" PRId32 " capacity=%u pct=%u calls=%u bytes=%u mode=read_only\n",magic_ro_seq,(int)pid,watch_session,magic_ro_prev_cur,p.current,delta,p.capacity,pct,c.calls,c.bytes);
-        magic_ro_prev_cur=p.current;
-        magic_ro_prev_cap=p.capacity;
+
+    telem_ro_last_err = NULL;
+    telem_ro_seq++;
+
+    if (!telem_ro_has_prev) {
+        telem_ro_has_prev = 1;
+        telem_ro_prev = cur;
+        report("TELEMETRY_RO INIT seq=%" PRIu64 " pid=%d session=%" PRIu64 " ent=%" PRIx64 " comp=%" PRIx64 " mov=%" PRIx64 " wrp=%" PRIx64 " m00=%u m08=%u m10=%u m18=%u m20=%u m28=%u w0=%u w4=%u w8=%u wc=%u c2b8=%" PRIx64 " c358=%" PRIx64 " cnt=%u cap=%u calls=%u bytes=%u mode=read_only\n",
+               telem_ro_seq, (int)pid, watch_session,
+               cur.entity, cur.components, cur.movement, cur.wrapper,
+               cur.move_00, cur.move_08, cur.move_10, cur.move_18, cur.move_20, cur.move_28,
+               cur.wrap_1d50, cur.wrap_1d54, cur.wrap_1d58, cur.wrap_1d5c,
+               cur.comp_2b8, cur.comp_358, cur.mgr_c8_cnt, cur.mgr_c8_cap, c.calls, c.bytes);
+    } else if (telem_ro_differs(&telem_ro_prev, &cur)) {
+        report("TELEMETRY_RO DIFF seq=%" PRIu64 " pid=%d session=%" PRIu64 " m00:%u->%u m08:%u->%u m10:%u->%u m18:%u->%u m20:%u->%u m28:%u->%u w0:%u->%u w4:%u->%u w8:%u->%u wc:%u->%u cnt:%u->%u calls=%u bytes=%u mode=read_only\n",
+               telem_ro_seq, (int)pid, watch_session,
+               telem_ro_prev.move_00, cur.move_00,
+               telem_ro_prev.move_08, cur.move_08,
+               telem_ro_prev.move_10, cur.move_10,
+               telem_ro_prev.move_18, cur.move_18,
+               telem_ro_prev.move_20, cur.move_20,
+               telem_ro_prev.move_28, cur.move_28,
+               telem_ro_prev.wrap_1d50, cur.wrap_1d50,
+               telem_ro_prev.wrap_1d54, cur.wrap_1d54,
+               telem_ro_prev.wrap_1d58, cur.wrap_1d58,
+               telem_ro_prev.wrap_1d5c, cur.wrap_1d5c,
+               telem_ro_prev.mgr_c8_cnt, cur.mgr_c8_cnt,
+               c.calls, c.bytes);
+        telem_ro_prev = cur;
     }
 }
 #endif
@@ -778,7 +834,7 @@ void bgh_probe_tick(void){
     if(!embedded.finished)observe_step(&embedded);
 #ifndef TEST_EMBEDDED
     uint64_t now=0;
-    if(mono_ms(&now)==0)magic_readonly_tick(now);
+    if(mono_ms(&now)==0)telem_ro_tick(now);
 #endif
     action_tick();
     /* Keep log open for sparse lifecycle transitions after diagnostic window. */
