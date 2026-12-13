@@ -296,7 +296,6 @@ static void observe_finish(struct probe_observer *s,unsigned elapsed){
     report("TIMING snapshot_samples=%u total_ms=%" PRIu64 " max_ms=%" PRIu64 " mean_ms=%.2f; excludes VM and pad calls\n",s->timed_scans,s->scan_ms_total,s->scan_ms_max,s->timed_scans?(double)s->scan_ms_total/s->timed_scans:0.0);
     report("SUMMARY unique_observations=%u last_candidates=%u bridge_packets=%u bridge_errors=%u bridge_rejected=%u combos=%u\n",s->ever_unique,s->candidate_count,s->pad.packets,s->pad.errors,s->pad.rejected,s->pad.combos);
     report("END observation t=%us scans=%u errors=%u last_strong=%u last_weak=%u; %s; observer itself does not write; overlay remains resident\n",elapsed,s->scans,s->errors,s->strong,s->weak,s->have?"metadata and bounded read candidates only":"no successful snapshot");
-    toast("Observation done (120s). Telemetry RO active.");
     free(s->prev);free(s->curr);s->prev=s->curr=NULL;s->result=s->have?0:2;s->finished=1;
 }
 static void observe_scan(struct probe_observer *s,unsigned elapsed){
@@ -718,124 +717,10 @@ void bgh_probe_start(void){
     report("REFILL tests: Health, Magic, Bombs; off by default; 120 s per activation; structural profile checks; no full build-ID proof\n");
     (void)observe_init(&embedded);
 }
-#ifndef TEST_EMBEDDED
-static uint64_t telem_ro_last, telem_ro_session, telem_ro_seq;
-static int telem_ro_has_prev;
-static struct bgh_ro_telemetry_sample telem_ro_prev;
-static const char *telem_ro_last_err;
-
-static void telem_ro_reset(uint64_t session) {
-    telem_ro_session = session;
-    telem_ro_last = 0;
-    telem_ro_seq = 0;
-    telem_ro_has_prev = 0;
-    memset(&telem_ro_prev, 0, sizeof telem_ro_prev);
-    telem_ro_last_err = NULL;
-}
-
-static int telem_ro_differs(const struct bgh_ro_telemetry_sample *a,
-                            const struct bgh_ro_telemetry_sample *b) {
-    return a->entity != b->entity ||
-           a->components != b->components ||
-           a->movement != b->movement ||
-           a->wrapper != b->wrapper ||
-           a->manager != b->manager ||
-           a->move_00 != b->move_00 ||
-           a->move_08 != b->move_08 ||
-           a->move_10 != b->move_10 ||
-           a->move_18 != b->move_18 ||
-           a->move_20 != b->move_20 ||
-           a->move_28 != b->move_28 ||
-           a->wrap_1d50 != b->wrap_1d50 ||
-           a->wrap_1d54 != b->wrap_1d54 ||
-           a->wrap_1d58 != b->wrap_1d58 ||
-           a->wrap_1d5c != b->wrap_1d5c ||
-           a->comp_2b8 != b->comp_2b8 ||
-           a->comp_358 != b->comp_358 ||
-           a->mgr_c8_cnt != b->mgr_c8_cnt ||
-           a->mgr_c8_cap != b->mgr_c8_cap;
-}
-
-static void telem_ro_tick(uint64_t now) {
-    if (telem_ro_session != watch_session) {
-        telem_ro_reset(watch_session);
-        if (watch_session)
-            report("TELEMETRY_RO session=%" PRIu64 " mode=read_only armed=1\n", watch_session);
-    }
-    if (!watch_session || !watch_list || game_read_disabled) return;
-    if (telem_ro_last && now >= telem_ro_last && now - telem_ro_last < 1000u) return;
-    telem_ro_last = now;
-
-    const struct observed expected = watch_target;
-    pid_t pid = expected.pid;
-    if (!confirm_target(&expected, watch_list)) return;
-
-    size_t count = 0;
-    struct vm_region *maps = action_maps(pid, &count);
-    if (!maps) return;
-
-    struct bgh_read_context c = {
-        .copyout = game_copyout,
-        .opaque = &pid,
-        .maps = maps,
-        .map_count = count,
-        .max_calls = 512,
-        .max_bytes = 16384
-    };
-    struct bgh_ro_telemetry_sample cur = {0};
-    const char *why = bgh_read_telemetry_ro(&c, &cur);
-    int same = confirm_target(&expected, watch_list);
-    free(maps);
-    if (!same) return;
-
-    if (why) {
-        if (!telem_ro_last_err || strcmp(telem_ro_last_err, why) != 0) {
-            telem_ro_last_err = why;
-            report("TELEMETRY_RO STATUS pid=%d session=%" PRIu64 " state=unavailable reason=%s calls=%u bytes=%u mode=read_only\n",
-                   (int)pid, watch_session, why, c.calls, c.bytes);
-        }
-        return;
-    }
-
-    telem_ro_last_err = NULL;
-    telem_ro_seq++;
-
-    if (!telem_ro_has_prev) {
-        telem_ro_has_prev = 1;
-        telem_ro_prev = cur;
-        report("TELEMETRY_RO INIT seq=%" PRIu64 " pid=%d session=%" PRIu64 " ent=%" PRIx64 " comp=%" PRIx64 " mov=%" PRIx64 " wrp=%" PRIx64 " m00=%u m08=%u m10=%u m18=%u m20=%u m28=%u w0=%u w4=%u w8=%u wc=%u c2b8=%" PRIx64 " c358=%" PRIx64 " cnt=%u cap=%u calls=%u bytes=%u mode=read_only\n",
-               telem_ro_seq, (int)pid, watch_session,
-               cur.entity, cur.components, cur.movement, cur.wrapper,
-               cur.move_00, cur.move_08, cur.move_10, cur.move_18, cur.move_20, cur.move_28,
-               cur.wrap_1d50, cur.wrap_1d54, cur.wrap_1d58, cur.wrap_1d5c,
-               cur.comp_2b8, cur.comp_358, cur.mgr_c8_cnt, cur.mgr_c8_cap, c.calls, c.bytes);
-    } else if (telem_ro_differs(&telem_ro_prev, &cur)) {
-        report("TELEMETRY_RO DIFF seq=%" PRIu64 " pid=%d session=%" PRIu64 " m00:%u->%u m08:%u->%u m10:%u->%u m18:%u->%u m20:%u->%u m28:%u->%u w0:%u->%u w4:%u->%u w8:%u->%u wc:%u->%u cnt:%u->%u calls=%u bytes=%u mode=read_only\n",
-               telem_ro_seq, (int)pid, watch_session,
-               telem_ro_prev.move_00, cur.move_00,
-               telem_ro_prev.move_08, cur.move_08,
-               telem_ro_prev.move_10, cur.move_10,
-               telem_ro_prev.move_18, cur.move_18,
-               telem_ro_prev.move_20, cur.move_20,
-               telem_ro_prev.move_28, cur.move_28,
-               telem_ro_prev.wrap_1d50, cur.wrap_1d50,
-               telem_ro_prev.wrap_1d54, cur.wrap_1d54,
-               telem_ro_prev.wrap_1d58, cur.wrap_1d58,
-               telem_ro_prev.wrap_1d5c, cur.wrap_1d5c,
-               telem_ro_prev.mgr_c8_cnt, cur.mgr_c8_cnt,
-               c.calls, c.bytes);
-        telem_ro_prev = cur;
-    }
-}
-#endif
 void bgh_probe_tick(void){
     if(!worker_started)return;
     watch_tick();
     if(!embedded.finished)observe_step(&embedded);
-#ifndef TEST_EMBEDDED
-    uint64_t now=0;
-    if(mono_ms(&now)==0)telem_ro_tick(now);
-#endif
     action_tick();
     /* Keep log open for sparse lifecycle transitions after diagnostic window. */
 }
