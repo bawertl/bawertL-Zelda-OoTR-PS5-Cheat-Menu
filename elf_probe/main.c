@@ -717,10 +717,65 @@ void bgh_probe_start(void){
     report("REFILL tests: Health, Magic, Bombs; off by default; 120 s per activation; structural profile checks; no full build-ID proof\n");
     (void)observe_init(&embedded);
 }
+static uint64_t magic_ro_last, magic_ro_session, magic_ro_seq;
+static int magic_ro_has_prev;
+static uint32_t magic_ro_prev_cur, magic_ro_prev_cap;
+static const char *magic_ro_last_err;
+static void magic_readonly_reset(uint64_t session){
+    magic_ro_session=session;
+    magic_ro_last=0;
+    magic_ro_seq=0;
+    magic_ro_has_prev=0;
+    magic_ro_prev_cur=0;
+    magic_ro_prev_cap=0;
+    magic_ro_last_err=NULL;
+}
+static void magic_readonly_tick(uint64_t now){
+    if(magic_ro_session!=watch_session){
+        magic_readonly_reset(watch_session);
+        if(watch_session)report("MAGIC_RO session=%" PRIu64 " mode=read_only armed=1\n",watch_session);
+    }
+    if(!embedded.finished||!watch_session||!watch_list||game_read_disabled)return;
+    if(magic_ro_last&&now>=magic_ro_last&&now-magic_ro_last<1000u)return;
+    magic_ro_last=now;
+    const struct observed expected=watch_target;pid_t pid=expected.pid;
+    if(!confirm_target(&expected,watch_list))return;
+    size_t count=0;struct vm_region *maps=action_maps(pid,&count);
+    if(!maps)return;
+    struct bgh_read_context c={.copyout=game_copyout,.opaque=&pid,.maps=maps,.map_count=count,.max_calls=512,.max_bytes=16384};
+    struct bgh_refill_plan p={0};
+    const char *why=bgh_resolve_magic_readonly(&c,&p);
+    int same=confirm_target(&expected,watch_list);
+    free(maps);
+    if(!same)return;
+    if(why){
+        if(!magic_ro_last_err||strcmp(magic_ro_last_err,why)!=0){
+            magic_ro_last_err=why;
+            report("MAGIC_RO STATUS id=2 pid=%d session=%" PRIu64 " state=unavailable reason=%s calls=%u bytes=%u mode=read_only\n",(int)pid,watch_session,why,c.calls,c.bytes);
+        }
+        return;
+    }
+    magic_ro_last_err=NULL;
+    magic_ro_seq++;
+    unsigned pct=p.capacity?(p.current*100u)/p.capacity:0u;
+    if(!magic_ro_has_prev){
+        magic_ro_has_prev=1;
+        magic_ro_prev_cur=p.current;
+        magic_ro_prev_cap=p.capacity;
+        report("MAGIC_RO READ id=2 seq=%" PRIu64 " pid=%d session=%" PRIu64 " current=%u capacity=%u pct=%u calls=%u bytes=%u mode=read_only\n",magic_ro_seq,(int)pid,watch_session,p.current,p.capacity,pct,c.calls,c.bytes);
+    }else if(p.current!=magic_ro_prev_cur||p.capacity!=magic_ro_prev_cap){
+        int32_t delta=(int32_t)p.current-(int32_t)magic_ro_prev_cur;
+        report("MAGIC_RO DELTA id=2 seq=%" PRIu64 " pid=%d session=%" PRIu64 " prev=%u current=%u delta=%" PRId32 " capacity=%u pct=%u calls=%u bytes=%u mode=read_only\n",magic_ro_seq,(int)pid,watch_session,magic_ro_prev_cur,p.current,delta,p.capacity,pct,c.calls,c.bytes);
+        magic_ro_prev_cur=p.current;
+        magic_ro_prev_cap=p.capacity;
+    }
+}
 void bgh_probe_tick(void){
     if(!worker_started)return;
     watch_tick();
     if(!embedded.finished)observe_step(&embedded);
+    uint64_t now=0;
+    if(mono_ms(&now)==0)magic_readonly_tick(now);
     action_tick();
     /* Keep log open for sparse lifecycle transitions after diagnostic window. */
 }

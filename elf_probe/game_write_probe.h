@@ -193,6 +193,30 @@ static inline const char *bgh_resolve_refill(struct bgh_read_context *c,unsigned
     if(p->current>p->capacity||p->addr==p->capacity_addr||!bgh_write_mapped(c,p->addr,p->width)||(p->addr&3u))return "value_or_write_mapping_rejected";
     return NULL;
 }
+static inline const char *bgh_resolve_magic_readonly(struct bgh_read_context *c,struct bgh_refill_plan *p){
+    memset(p,0,sizeof *p);const char *why=bgh_profile(c);if(why)return why;
+    struct bgh_game_sample state=bgh_read_game(c);
+    if(state.result!=BGH_READ_OK||!state.coherent||state.event_result!=BGH_READ_OK)return "game_state_unverified";
+    if(state.loading||state.event_active)return "loading_or_event";
+    uint64_t holder=0;struct bgh_player_objects player_objects={0};
+    if(bgh_read_singleton(c,BGH_GAMEDATA_SLOT,&holder,&p->manager)!=BGH_READ_OK||!bgh_heap_pointer(p->manager)||!bgh_vt(c,p->manager+8,BGH_MAIN+0x4c1f140))return "manager_layout";
+    if(bgh_player(c,&player_objects,&p->diag))return "player_identity";
+    p->actor=player_objects.entity;p->wrapper=player_objects.wrapper;uint64_t components=player_objects.components;
+    uint64_t data=0,player=0,owner=0;unsigned char b[16];uint32_t saved=0;
+    if(!bgh_plan_field(c,p,BGH_MAGIC_CAP_KEY,&p->capacity_addr,&p->capacity)||!bgh_plan_field(c,p,BGH_MAGIC_KEY,&data,&saved))return p->field_reason&&!strcmp(p->field_reason,"copy_mismatch")?"field_copy_mismatch":"magic_fields";
+    if(!p->capacity)return "no_magic_meter";
+    if((p->capacity!=240&&p->capacity!=480)||saved>p->capacity)return "magic_capacity";
+    if(!bgh_ptr(c,components+0x358,&player))return "magic_component";
+    if(!bgh_vt(c,player,BGH_MAGIC_VT))return "magic_component_vt";
+    if(!bgh_ptr(c,player+24,&owner)||owner!=p->actor)return "magic_owner";
+    if(bgh_read_exact(c,player+0x1bb0,b,sizeof b)!=BGH_READ_OK||bgh_read_le(b,4)!=BGH_MAGIC_KEY||bgh_read_le(b+4,4)!=BGH_MAGIC_CAP_KEY)return "magic_meter_layout";
+    unsigned char busy[4];
+    if(bgh_read_exact(c,player+0x1b90,busy,4)!=BGH_READ_OK)return "magic_busy_read";
+    if((int32_t)bgh_read_le(busy,4)>0)return "magic_busy";
+    p->component=player;p->current=(uint32_t)bgh_read_le(b+12,4);p->addr=player+0x1bbc;p->width=4;
+    if(p->current>p->capacity||p->addr==p->capacity_addr||(p->addr&3u))return "value_rejected";
+    return NULL;
+}
 static inline int bgh_same_plan(const struct bgh_refill_plan *a,const struct bgh_refill_plan *b){return a->addr==b->addr&&a->actor==b->actor&&a->manager==b->manager&&a->wrapper==b->wrapper&&a->component==b->component&&a->capacity_addr==b->capacity_addr&&a->capacity==b->capacity&&a->current==b->current&&a->width==b->width;}
 /* Read back after SDK success. Stop immediately on SDK failure; never report in-game effect here. */
 static inline const char *bgh_commit_refill(struct bgh_read_context *c,const struct bgh_refill_plan *p,int (*copyin)(void*,uint64_t,const void*,size_t),int *rc,int *attempted){
